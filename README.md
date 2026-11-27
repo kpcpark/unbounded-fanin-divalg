@@ -88,6 +88,6 @@ The mathematical discovery, Lean 4 proof engineering, and companion symbolic tes
 
 ## 5. Citation
 
-- **Paper / Archive DOI:** `[ZENODO_DOI_URL]`
+- **Paper / Archive DOI:** `https://doi.org/10.5281/zenodo.24604176`
 - **Repository:** `https://github.com/kpcpark/unbounded-fanin-divalg`
 - **Primary Open-Problem Source:** Yuval Spiizer, *Partial Homogenization and the Structure of Optimal Algebraic Algorithms*, `arXiv:2611.23622v1` (2026).

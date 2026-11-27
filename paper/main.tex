@@ -28,7 +28,7 @@
 \title{Unbounded Fan-In Lower Bounds for Finite-Dimensional Division Algebras and the Exact Complexity \texorpdfstring{$C_\infty(\mathbb{C}^c) = 3c$}{C\_inf(C\^{}c) = 3c}}
 
 \author{
-  Yoon-Jong Lee\thanks{Email: \texttt{kpclee22@gmail.com}. Companion Lean~4.36.0 formalization and exact Python symbolic verifier available at \url{https://github.com/kpcpark/unbounded-fanin-divalg} (archival DOI: \texttt{[ZENODO\_DOI\_URL]}).} \\
+  Yoon-Jong Lee\thanks{Email: \texttt{kpclee22@gmail.com}. Companion Lean~4.36.0 formalization and exact Python symbolic verifier available at \url{https://github.com/kpcpark/unbounded-fanin-divalg} (archival DOI: \url{https://doi.org/10.5281/zenodo.24604176}).} \\
   \small Independent Researcher
 }
 
@@ -129,8 +129,8 @@ Forward: collect the product gates of $C$ in topological order as $q_0,\dots,q_{
 
 Crucial for our characteristic-free proof (including $\F_2$) is that the next two division-algebra lemmas avoid Zariski density or infinite-field assumptions entirely.
 
-\begin{lemma}[Field-Universal Zero-Locus Subspace Dichotomy]\label{lem:zero_locus}
-Let $F$ be \emph{any} field, $D$ a $d$-dimensional division algebra over $F$, and $W \le F^d \times F^d$ an $F$-linear subspace on which $D.\mathrm{mul}(p_1, p_2) = 0$ for every $(p_1, p_2) \in W$. Then either $p_1 = 0$ identically on $W$, or $p_2 = 0$ identically on $W$.
+\begin{lemma}[Zero-Locus Subspace Dichotomy]\label{lem:zero_locus}
+Let $F$ be \emph{any} field, $D$ a $d$-dimensional division algebra over $F$, and $W \le F^d \times F^d$ a subspace over $F$ such that $D.\mathrm{mul}(p_1, p_2) = 0$ for every $(p_1, p_2) \in W$. Then either $p_1 = 0$ identically on $W$, or $p_2 = 0$ identically on $W$.
 \end{lemma}
 
 \begin{proof}
@@ -289,7 +289,7 @@ recovering the two outputs as $m_{\kappa,0} - q_\kappa m_{\kappa,1}$ and $m_{\ka
 \section{Lean 4.36.0 Formalization and Exact Symbolic Companion}
 
 \subsection{Lean 4.36.0 + Mathlib4 Formalization}
-All results above are formalized in Lean~4.36.0 (\texttt{mathlib4}~\texttt{v4.36.0}, commit \texttt{fc4f59e577fe} pinned in \texttt{lake-manifest.json}) across four modular files under \texttt{UnboundedFanIn/} (\texttt{Model.lean}, \texttt{Elimination.lean}, \texttt{Bilinear.lean}, and \texttt{LowerBounds.lean}) together with the barrel module \texttt{UnboundedFanIn.lean}, and verified cleanly via \texttt{scripts/check\_axioms.lean} using only the three standard axioms \texttt{propext}, \texttt{Classical.choice}, and \texttt{Quot.sound}. Table~\ref{tab:lean_map} records the 1:1 correspondence between this manuscript and the Lean~4 kernel declarations.
+All results above are formalized in Lean~4.36.0 (\texttt{mathlib4}~\texttt{v4.36.0}, commit \texttt{fc4f59e577fe}, pinned in \path{lake-manifest.json}). The proof spans four modules under \path{UnboundedFanIn/} (\path{Model.lean}, \path{Elimination.lean}, \path{Bilinear.lean}, and \path{LowerBounds.lean}) plus the barrel module \path{UnboundedFanIn.lean}, and is audited via \path{scripts/check_axioms.lean} using only the three standard axioms \texttt{propext}, \texttt{Classical.choice}, and \texttt{Quot.sound}. Table~\ref{tab:lean_map} records the 1:1 correspondence between this manuscript and the Lean~4 kernel declarations.
 
 \begin{table}[htbp]
 \centering

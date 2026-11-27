@@ -11,7 +11,7 @@ authors:
 license: MIT
 repository-code: "https://github.com/kpcpark/unbounded-fanin-divalg"
 url: "https://github.com/kpcpark/unbounded-fanin-divalg"
-doi: "[ZENODO_DOI]"
+doi: "10.5281/zenodo.24604176"
 keywords:
   - algebraic complexity
   - unbounded fan-in arithmetic circuits
