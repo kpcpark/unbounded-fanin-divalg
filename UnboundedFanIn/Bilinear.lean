@@ -1,12 +1,12 @@
 import UnboundedFanIn.Elimination
 
 /-!
-# Module 3: Bilinear (1,1)-Projection and Normal Form Contradiction
+# Module 3: Bilinear `(1,1)`-Projection and Normal Form Contradiction
 
-Establishes the Jacobian rank bound d ≤ |E| and block dichotomy (divAlg_elim_subspace_properties),
-constant-shift forcing on the eliminated block, and the shifted (1,1)-bilinear rank-1 span
-contradiction (divAlg_normal_form_contradiction_left, divAlg_normal_form_contradiction) closing
-the critical branch |A_d| = m - d for every FinDivAlg F d (2 ≤ d).
+Establishes the Jacobian rank bound `d ≤ |E|` and block dichotomy (`divAlg_elim_subspace_properties`),
+constant-shift forcing on the eliminated block, and the shifted `(1,1)`-bilinear rank-1 span
+contradiction (`divAlg_normal_form_contradiction_left`, `divAlg_normal_form_contradiction`) closing
+the critical branch `|A_d| = m - d` for every `FinDivAlg F d` (`2 ≤ d`).
 -/
 
 namespace UnboundedFanIn

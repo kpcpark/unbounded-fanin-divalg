@@ -17,16 +17,16 @@ import Mathlib.Tactic
 # Module 1: Unbounded Fan-In Arithmetic Circuit Model and Division Algebras
 
 Formalization accompanying the resolution of the exact unbounded fan-in complexity problem
-C_∞(ℂ^c) = 3c (rXiv:2611.23622v1, Yuval Spiizer, Nov. 2026, Section 3 / Theorem 1.5(b)).
+`C_∞(ℂ^c) = 3c` (`arXiv:2611.23622v1`, Yuval Spiizer, Nov. 2026, Section 3 / Theorem 1.5(b)).
 
 ## Module Scope
-1. **Exact Definition A.1 Equivalence (ArithCircuit ↔ CircuitSeq):**
-   - ArithCircuit.toCircuitSeq (ArithCircuit.toCircuitSeq_computes), CircuitSeq.toArithCircuit,
-     and ArithCircuit.appendLinearOutputs over every commutative ring [CommRing F],
-     preserving exact productCount and computes at arbitrary depth and unbounded fan-in.
-2. **Division Algebras and Linear Obstructions (FinDivAlg F d):**
-   - zero_locus_subspace_dichotomy (valid over EVERY field F, including 𝔽_2), and
-     divAlg_no_rank1_combination (for 2 ≤ d via finite-dimensional endomorphism surjectivity).
+1. **Exact `Definition A.1` Equivalence (`ArithCircuit ↔ CircuitSeq`):**
+   - `ArithCircuit.toCircuitSeq` (`ArithCircuit.toCircuitSeq_computes`), `CircuitSeq.toArithCircuit`,
+     and `ArithCircuit.appendLinearOutputs` over every commutative ring `[CommRing F]`,
+     preserving exact `productCount` and `computes` at arbitrary depth and unbounded fan-in.
+2. **Division Algebras and Linear Obstructions (`FinDivAlg F d`):**
+   - `zero_locus_subspace_dichotomy` (valid over EVERY field `F`, including `𝔽_2`), and
+     `divAlg_no_rank1_combination` (for `2 ≤ d` via finite-dimensional endomorphism surjectivity).
 -/
 
 namespace UnboundedFanIn

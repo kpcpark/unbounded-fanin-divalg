@@ -3,9 +3,9 @@ import UnboundedFanIn.Model
 /-!
 # Module 2: Single-Step Topological Division-Algebra Elimination
 
-Defines ActiveSeqState, the elimination invariant ValidActiveSeq, single-step nonlinear
-pivot elimination (eliminate_one_step), the d-step induction loop (eliminate_loop), and
-projection onto the remaining variable block X₂ (project_psi_of_state, project_psi_of_elimResult).
+Defines `ActiveSeqState`, the elimination invariant `ValidActiveSeq`, single-step nonlinear
+pivot elimination (`eliminate_one_step`), the `d`-step induction loop (`eliminate_loop`), and
+projection onto the remaining variable block `X₂` (`project_psi_of_state`, `project_psi_of_elimResult`).
 -/
 
 namespace UnboundedFanIn

@@ -1,17 +1,16 @@
 import UnboundedFanIn.Bilinear
 
 /-!
-# Module 4: Main Division-Algebra, Tubal-Ring, ℂ^c, Quaternion, and Octonion Theorems
+# Module 4: Main Division-Algebra, Tubal-Ring, `ℂ^c`, Quaternion, and Octonion Theorems
 
-Proves the ∀-quantified unbounded fan-in direct-sum lower bounds and exact complexity formulas:
-- divAlg_direct_sum_unbounded_fanin_lb (d ≥ 2, drop d + 1) and
-  ield_direct_sum_unbounded_fanin_lb (d = 1, drop 1) over every field F.
-- quad_ext_tubal_ring_exact: C_∞(F^r × ∏_κ F[τ]/(τ² - p_κ τ + q_κ)) = r + 3c over every field F.
-- 
-eal_tubal_ring_exact, complex_powers_exact (∀ c, C_∞(ℂ^c) = 3c), and complex_cube_exact (C_∞(ℂ^3) = 9).
-- quaternions_unbounded_fanin_lb (∀ q, 5 * q ≤ C.productCount) and
-  octonions_unbounded_fanin_lb (∀ s, 9 * s ≤ C.productCount via Degen's 8-square identity).
-  (Note: extension to 2×2 matrix multiplication M_2 is left for future work.)
+Proves the `∀`-quantified unbounded fan-in direct-sum lower bounds and exact complexity formulas:
+- `divAlg_direct_sum_unbounded_fanin_lb` (`d ≥ 2`, drop `d + 1`) and
+  `field_direct_sum_unbounded_fanin_lb` (`d = 1`, drop `1`) over every field `F`.
+- `quad_ext_tubal_ring_exact`: `C_∞(F^r × ∏_κ F[τ]/(τ² - p_κ τ + q_κ)) = r + 3c` over every field `F`.
+- `real_tubal_ring_exact`, `complex_powers_exact` (`∀ c, C_∞(ℂ^c) = 3c`), and `complex_cube_exact` (`C_∞(ℂ^3) = 9`).
+- `quaternions_unbounded_fanin_lb` (`∀ q, 5 * q ≤ C.productCount`) and
+  `octonions_unbounded_fanin_lb` (`∀ s, 9 * s ≤ C.productCount` via Degen's 8-square identity).
+  (Note: extension to `2×2` matrix multiplication `M_2` is left for future work.)
 -/
 
 namespace UnboundedFanIn
