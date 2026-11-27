@@ -1,0 +1,11 @@
+import UnboundedFanIn
+
+#print axioms UnboundedFanIn.divAlg_direct_sum_unbounded_fanin_lb
+#print axioms UnboundedFanIn.field_direct_sum_unbounded_fanin_lb
+#print axioms UnboundedFanIn.quad_ext_tubal_ring_exact
+#print axioms UnboundedFanIn.real_tubal_ring_exact
+#print axioms UnboundedFanIn.complex_powers_exact
+#print axioms UnboundedFanIn.complex_cube_exact
+#print axioms UnboundedFanIn.quaternions_unbounded_fanin_lb
+#print axioms UnboundedFanIn.octonions_unbounded_fanin_lb
+#print axioms UnboundedFanIn.main_theorems_summary

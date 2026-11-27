@@ -1,0 +1,389 @@
+\documentclass[11pt]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{microtype}
+\usepackage[hidelinks]{hyperref}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\F}{\mathbb{F}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\C}{\mathbb{C}}
+\newcommand{\HH}{\mathbb{H}}
+\newcommand{\OO}{\mathbb{O}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Cinf}{C_\infty}
+\DeclareMathOperator{\affspan}{span}
+\DeclareMathOperator{\vars}{vars}
+\DeclareMathOperator{\im}{im}
+
+\title{Unbounded Fan-In Lower Bounds for Finite-Dimensional Division Algebras and the Exact Complexity \texorpdfstring{$C_\infty(\mathbb{C}^c) = 3c$}{C\_inf(C\^{}c) = 3c}}
+
+\author{
+  Yoon-Jong Lee\thanks{Email: \texttt{kpclee22@gmail.com}. Companion Lean~4.36.0 formalization and exact Python symbolic verifier available at \url{https://github.com/kpcpark/unbounded-fanin-divalg} (archival DOI: \texttt{[ZENODO\_DOI\_URL]}).} \\
+  \small Independent Researcher
+}
+
+\date{November 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We settle the open problem posed by Spiizer~(\texttt{arXiv:2611.23622v1}, Section~3, Theorem~1.5(b), and Theorem~E.20) concerning the exact multiplicative complexity $\Cinf$ of division-free arithmetic circuits of arbitrary depth and unbounded product fan-in. Using a new \emph{topological division-algebra elimination} combined with a field-universal zero-locus subspace dichotomy and a shifted $(1,1)$-bilinear projection, we prove that over \emph{every} field $F$ (including $\F_2$), for every $d$-dimensional division algebra $D$ ($d \ge 2$, without assuming associativity or a unit) and every tuple $\psi$ of polynomials in disjoint variables,
+\[
+  \Cinf(D \oplus \psi) \;\ge\; (d + 1) + \Cinf(\psi),
+  \qquad\text{and}\qquad
+  \Cinf(F \oplus \psi) \;\ge\; 1 + \Cinf(\psi) \quad (d=1).
+\]
+This improves upon Spiizer's bound $2c + 2 \le \Cinf(\C^c)$---which left $c \ge 3$ open---by determining the exact complexity of every direct product of quadratic division extensions over any base field:
+\[
+  \Cinf\!\left(F^r \times \prod_{\kappa=1}^c F[\tau]/(\tau^2 - p_\kappa \tau + q_\kappa)\right) = r + 3c
+  \qquad (\forall r, c \in \N).
+\]
+In particular, $\Cinf(\C^c) = 3c$ over $\R$ for all $c \ge 1$ (resolving $\Cinf(\C^3) = 9$), in sharp contrast with Spiizer's $(2c+1)$-gate approximate circuit (Example~E.24). We also obtain $\Cinf(\HH^q) \ge 5q$ for quaternions and $\Cinf(\OO^s) \ge 9s$ for octonions over $\R$. Every theorem is completely formalized and machine-checked in Lean~4.36.0 with Mathlib4 (zero \texttt{sorry} placeholders, standard axioms only), accompanied by an exact rational and finite-field symbolic verification suite.
+\end{abstract}
+
+\section{Introduction and Main Results}
+
+Understanding when high-degree cancellations inside deep, unbounded fan-in arithmetic circuits can reduce the number of multiplications needed to compute bilinear maps is a central theme in algebraic complexity theory. In classical bounded fan-in (fan-in~$2$) or purely bilinear models, direct-sum lower bounds for division algebras and quadratic extensions have long been known~\cite{Pan1966,Winograd1970,FiducciaZalcstein1977,Grigoriev1978,AlderStrassen1981}. Specifically, Alder and Strassen~\cite{AlderStrassen1981} proved $R(A) \ge 2\dim(A) - t$ for associative algebras, while complex multiplication satisfies $C_2(\C^c) = 3c$.
+
+When multiplication gates are allowed \emph{unbounded fan-in} and arbitrary circuit depth, however, these classical substitution arguments break down. By hiding extra factors inside high-fan-in products or using $O(\delta^2)$ or $O(\delta)$ degenerations~\cite{BiniEtAl1979,Kumar2020}, circuits can achieve substantially fewer product gates than exact bilinear rank. Most strikingly, Spiizer~\cite{Spiizer2026} (Example~E.24) showed that for every $c \ge 1$, the map $\C^c$ over $\R$ can be arbitrarily well approximated by an unbounded fan-in division-free circuit with only $2c + 1$ product gates (for $c=3$, seven gates of fan-in at least~$20$). For \emph{exact} computation in the unbounded fan-in model $\Cinf$ (Definition~A.1 of~\cite{Spiizer2026}), Spiizer introduced constant-free partial homogenization and proved
+\[
+  2c + 2 \;\le\; \Cinf(\C^c)
+\]
+(Theorem~1.5(b) and Theorem~E.20 of~\cite{Spiizer2026}). That lower bound matches $3c$ only at $c=1,2$, leaving $\Cinf(\C^c) = 3c$ for all $c \ge 3$ (starting with $\Cinf(\C^3) \in \{8,9\}$) as an explicit open problem in Section~3 of~\cite{Spiizer2026}. Prior unbounded fan-in bounds such as~\cite{RSV2000,ShpilkaWigderson2001} are restricted to depth-$3$ ($\Sigma\Pi\Sigma$) circuits, whereas $\Cinf$ places no restriction on circuit depth.
+
+\subsection{Why Partial Homogenization and Single-Gate Substitution Stall at \texorpdfstring{$2c+2$}{2c+2}}
+Two structural obstructions prevented Spiizer's approach from isolating blocks beyond $c=2$:
+\begin{enumerate}
+  \item \emph{Cross-block nonlinear coupling:} When eliminating a variable via a single-gate linear hyperplane restriction (Lemma~E.18 of~\cite{Spiizer2026}), inputs from a target block $X_1$ can multiply nonlinear polynomials in remaining blocks $X_2$ inside earlier gates. Eliminating a variable from $X_1$ may therefore force substitutions $\tau(x) \in \affspan_F(\{1\} \cup \{X_v\} \cup F[X_2])$ involving higher-degree polynomials from $F[X_2]$, breaking linear restriction arguments over $X_1 \sqcup X_2$.
+  \item \emph{The critical $d$-elimination branch:} Suppose $D$ has dimension $d$ over $F$. Eliminating $d$ variables of $X_1$ one gate at a time can kill only $d$ product gates if all remaining product gates become free of $X_1$. Partial homogenization eliminates at most one spare gate globally rather than charging $d+1$ gates per division-algebra block $D$.
+\end{enumerate}
+
+\subsection{Main Results}
+We resolve this barrier completely by maintaining a topological elimination state over the full algebraic DAG and analyzing the $d$-elimination critical branch via a shifted $(1,1)$-bilinear projection. Throughout the paper, a \emph{finite-dimensional division algebra} $(D, \cdot)$ of dimension $d \ge 1$ over a field $F$ means a bilinear map $D.\mathrm{mul} : F^d \times F^d \to F^d$ defined by structure constants $(c_{a,b,s})_{a,b,s \in [d]}$ such that $D.\mathrm{mul}(x,y) = 0 \implies x = 0 \text{ or } y = 0$ (neither associativity nor a multiplicative identity is assumed). Given $D$ in variables $X_1 = ([d] \sqcup [d])$ and a tuple $\psi \in (F[X_2])^k$ in disjoint variables $X_2$, write $D \oplus \psi$ for the polynomial list $((D.\mathrm{mul}(x,y))_s)_{s \in [d]} \mathbin{\Vert} \psi$.
+
+\begin{theorem}[Direct-Sum Lower Bound for Division Algebras]\label{thm:direct_sum}
+Let $F$ be any field (of arbitrary characteristic, finite or infinite, including $\F_2$), let $D$ be a $d$-dimensional division algebra over $F$, and let $\psi$ be any finite list of polynomials in $F[X_2]$. Then:
+\begin{enumerate}
+  \item If $d \ge 2$, $\Cinf(D \oplus \psi) \;\ge\; (d + 1) + \Cinf(\psi)$.
+  \item If $d = 1$, $\Cinf(F \oplus \psi) \;\ge\; 1 + \Cinf(\psi)$.
+\end{enumerate}
+\end{theorem}
+
+Applying Theorem~\ref{thm:direct_sum} inductively yields the exact unbounded fan-in multiplicative complexity of arbitrary products of fields and irreducible quadratic extensions over \emph{any} base field $F$:
+
+\begin{theorem}[Exact Complexity of Tubal Rings over Arbitrary Fields]\label{thm:tubal}
+Let $F$ be any field, and let $r, c \in \N$. Suppose $p_1,\dots,p_c, q_1,\dots,q_c \in F$ satisfy $a^2 - p_\kappa ab + q_\kappa b^2 \neq 0$ for all $\kappa \in \{1,\dots,c\}$ and all $(a,b) \in F^2 \setminus \{(0,0)\}$ (i.e., each quadratic norm form is anisotropic). Then
+\[
+  \Cinf\!\left(F^r \times \prod_{\kappa=1}^c F[\tau]/(\tau^2 - p_\kappa \tau + q_\kappa)\right) \;=\; r + 3c.
+\]
+\end{theorem}
+
+Specializing to $F = \R$ settles Section~3 / Theorem~1.5(b) / Theorem~E.20 of~\cite{Spiizer2026}:
+
+\begin{corollary}[Resolution of \texorpdfstring{$\Cinf(\C^c) = 3c$}{C\_inf(C\^{}c) = 3c}]\label{cor:complex}
+For all $r, c \in \N$ and $p_\kappa, q_\kappa \in \R$ with $p_\kappa^2 < 4q_\kappa$,
+\[
+  \Cinf\!\left(\R^r \times \prod_{\kappa=1}^c \R[\tau]/(\tau^2 - p_\kappa \tau + q_\kappa)\right) = r + 3c.
+\]
+In particular, $\Cinf(\R^r \times \C^c) = r + 3c$, $\Cinf(\C^c) = 3c$ for all $c \ge 1$, and $\Cinf(\C^3) = 9$.
+\end{corollary}
+
+Because Theorem~\ref{thm:direct_sum} requires neither commutativity nor associativity, iterating it on Hamilton's quaternions $\HH$ ($d=4$) and Cayley--Dickson octonions $\OO$ ($d=8$, whose norm-multiplicativity follows from Degen's $8$-square identity) immediately yields:
+
+\begin{theorem}[Quaternions and Octonions]\label{thm:oct_quat}
+Over $\R$, for all $q, s \in \N$, $\Cinf(\HH^q) \ge 5q$ and $\Cinf(\OO^s) \ge 9s$.
+\end{theorem}
+
+\section{Circuit Model and Division-Algebra Preliminaries}
+
+\begin{definition}[Unbounded Fan-In Division-Free Circuits, Definition~A.1 of~\cite{Spiizer2026}]\label{def:circuit}
+Let $F$ be a commutative ring and $V$ a set of input variables. An \emph{arithmetic circuit} $C$ over $F[V]$ is an acyclic directed graph of $N$ topologically ordered gates $g_0, \dots, g_{N-1}$, where each gate $g_i$ has one of four types: an input variable $X_v$ ($v \in V$), a scalar constant $c \in F$, a \emph{sum gate} computing an $F$-linear combination $\sum_j \lambda_j g_{k_j}$ ($\lambda_j \in F$, $k_j < i$), or a \emph{product gate} computing an arbitrary finite product $\prod_{k \in I_i} g_k$ (unbounded fan-in $|I_i| \ge 0$, possibly with repeated indices $k < i$). A list of output gates computes a polynomial list $\phi = (f_1,\dots,f_t)$ if the evaluated polynomials at the output gates equal $\phi$. The \emph{product count} $\pi(C)$ is the total number of product gates regardless of fan-in, and $\Cinf(\phi) = \min\{\pi(C) : C \text{ computes } \phi\}$.
+\end{definition}
+
+Topological sorting converts any DAG circuit $C$ cleanly into a sequential product normal form, and conversely any sequential normal form compiles back to a DAG with identical product count.
+
+\begin{lemma}[Circuit--Sequence Equivalence]\label{lem:seq_equiv}
+Over any commutative ring $F$ and variable set $V$, a polynomial tuple $\phi \in (F[V])^t$ is computed by a DAG circuit $C$ with $\pi(C) = m$ if and only if there exist polynomials $q_0,\dots,q_{m-1} \in F[V]$ and factor lists $\mathrm{factors}(i) \subseteq F[V]$ ($0 \le i < m$) such that:
+\begin{enumerate}
+  \item $q_i = \prod_{u \in \mathrm{factors}(i)} u$ for all $0 \le i < m$,
+  \item $\mathrm{factors}(i) \subseteq \affspan_F\bigl(\{1\} \cup \{X_v : v \in V\} \cup \{q_j : j < i\}\bigr)$ for all $0 \le i < m$, and
+  \item every target $f \in \phi$ belongs to $\affspan_F\bigl(\{1\} \cup \{X_v : v \in V\} \cup \{q_0,\dots,q_{m-1}\}\bigr)$.
+\end{enumerate}
+We call such a structure a \emph{product sequence} $S$ of length $m$.
+\end{lemma}
+
+\begin{proof}[Proof sketch]
+Forward: collect the product gates of $C$ in topological order as $q_0,\dots,q_{m-1}$; by induction on gate index in the DAG, every non-product gate evaluates into the $F$-linear span of $\{1\} \cup \{X_v\} \cup \{q_j : j \text{ precedes the gate}\}$. Backward: allocate input and constant gates for all generators appearing in the spans, one \texttt{sum} gate per factor $u \in \mathrm{factors}(i)$, one \texttt{prod} gate for each $q_i$, and one final \texttt{sum} gate per target $f \in \phi$. Each stage adds $0$ product gates except the $m$ allocations of $q_i$.
+\end{proof}
+
+Crucial for our characteristic-free proof (including $\F_2$) is that the next two division-algebra lemmas avoid Zariski density or infinite-field assumptions entirely.
+
+\begin{lemma}[Field-Universal Zero-Locus Subspace Dichotomy]\label{lem:zero_locus}
+Let $F$ be \emph{any} field, $D$ a $d$-dimensional division algebra over $F$, and $W \le F^d \times F^d$ an $F$-linear subspace on which $D.\mathrm{mul}(p_1, p_2) = 0$ for every $(p_1, p_2) \in W$. Then either $p_1 = 0$ identically on $W$, or $p_2 = 0$ identically on $W$.
+\end{lemma}
+
+\begin{proof}
+Suppose toward a contradiction that there exist $(p_1, p_2), (q_1, q_2) \in W$ with $p_1 \neq 0$ and $q_2 \neq 0$. Because $D$ has no zero divisors, $D.\mathrm{mul}(p_1, p_2) = 0$ forces $p_2 = 0$, and $D.\mathrm{mul}(q_1, q_2) = 0$ forces $q_1 = 0$. Since $W$ is a linear subspace, $(p_1, p_2) + (q_1, q_2) = (p_1, q_2) \in W$, so $D.\mathrm{mul}(p_1, q_2) = 0$, forcing $p_1 = 0$ or $q_2 = 0$, a contradiction.
+\end{proof}
+
+\begin{lemma}[Rank-$1$ Obstruction for \texorpdfstring{$d \ge 2$}{d >= 2}]\label{lem:rank1}
+Let $D$ be a $d$-dimensional division algebra over a field $F$ with $d \ge 2$. For any nonzero $\lambda \in F^d \setminus \{0\}$ and any linear forms $\ell, m \in F^d$, the bilinear identity
+\[
+  \sum_{s=1}^d \lambda_s \,(D.\mathrm{mul}(x,y))_s \;=\; \Bigl(\sum_{a=1}^d \ell_a x_a\Bigr)\Bigl(\sum_{b=1}^d m_b y_b\Bigr)
+\]
+cannot hold for all $x, y \in F^d$.
+\end{lemma}
+
+\begin{proof}
+Since $d \ge 2$, $\ker(\ell) \le F^d$ has dimension at least $d - 1 \ge 1$, so there exists a nonzero vector $x_0 \in F^d \setminus \{0\}$ with $\sum_a \ell_a x_{0,a} = 0$. Then the identity gives $\sum_{s=1}^d \lambda_s (D.\mathrm{mul}(x_0, y))_s = 0$ for all $y \in F^d$. On the other hand, the linear map $M_{x_0} : F^d \to F^d$ defined by $y \mapsto D.\mathrm{mul}(x_0, y)$ is injective (since $D$ has no zero divisors and $x_0 \neq 0$) and hence surjective by finite dimensionality. Selecting $s_0$ with $\lambda_{s_0} \neq 0$ and $y_0 \in F^d$ with $M_{x_0}(y_0) = e_{s_0}$ yields $\lambda_{s_0} = 0$, a contradiction.
+\end{proof}
+
+\section{Topological Division-Algebra Elimination}
+
+Consider variables partitioned as $X_1 \sqcup X_2$ (with $X_1$ finite). Instead of restricting inputs by linear hyperplanes at the top of a circuit, we eliminate $X_1$-variables directly along an active subset of product gates in topological order, tracking the algebraic homomorphism generated by all substitutions so far.
+
+Let $R = F[X_2] \subseteq F[X_1 \sqcup X_2]$ denote polynomials with no variables in $X_1$. For a subset $E \subseteq X_1$ of already-eliminated $X_1$-variables, define the active affine set
+\[
+  \mathrm{AffActive}(E, X_2) \;=\; \{1\} \cup \{X_v : v \in (X_1 \setminus E) \sqcup X_2\}.
+\]
+An \emph{active sequence state} over a sequence $S$ of length $m$ consists of $(A, E, q_{\mathrm{cur}}, \mathrm{factors}_{\mathrm{cur}})$ with surviving product indices $A \subseteq \{0,\dots,m-1\}$ and eliminated variables $E \subseteq X_1$. We say the state is \emph{valid} if:
+\begin{enumerate}
+  \item $\forall k \in A,\; q_{\mathrm{cur}}(k) = \prod_{u \in \mathrm{factors}_{\mathrm{cur}}(k)} u$,
+  \item $\forall k \in A,\; q_{\mathrm{cur}}(k) \neq 0$,
+  \item $\forall k \in A,\; \forall u \in \mathrm{factors}_{\mathrm{cur}}(k),\; u \in \affspan_F\bigl(\mathrm{AffActive}(E, X_2) \cup \{q_{\mathrm{cur}}(j) : j \in A,\; j < k\}\bigr)$, and
+  \item $\forall k \in A,\; \forall e \in E,\; e \notin \vars(q_{\mathrm{cur}}(k))$.
+\end{enumerate}
+
+Initially, setting $A_0 = \{k : q_k \neq 0\}$, $E_0 = \emptyset$, and $\sigma_0 = \mathrm{id}$ gives a valid active state.
+
+\begin{lemma}[Single-Step Topological Elimination]\label{lem:single_step}
+Suppose $(A, E, q_{\mathrm{cur}}, \mathrm{factors}_{\mathrm{cur}})$ is valid and some $k \in A$ satisfies $\vars(q_{\mathrm{cur}}(k)) \cap X_1 \neq \emptyset$. Let
+\[
+  i_{\min} \;=\; \min\{k \in A : \vars(q_{\mathrm{cur}}(k)) \cap X_1 \neq \emptyset\}.
+\]
+Then there exist a pivot $j_0 \in X_1 \setminus E$, a killed factor $u_{\mathrm{kill}} \in \mathrm{factors}_{\mathrm{cur}}(i_{\min})$, and an $F$-algebra endomorphism $\tau : F[X_1 \sqcup X_2] \to F[X_1 \sqcup X_2]$ such that:
+\begin{enumerate}
+  \item $\tau(u_{\mathrm{kill}}) = 0$, hence $\tau(q_{\mathrm{cur}}(i_{\min})) = 0$,
+  \item $\tau(X_{j_0}) \in \affspan_F(\mathrm{AffActive}(E \cup \{j_0\}, X_2) \cup R)$ and $e \notin \vars(\tau(X_{j_0}))$ for all $e \in E \cup \{j_0\}$,
+  \item $\tau$ fixes $X_v$ for all $v \neq j_0$, and
+  \item setting $E' = E \cup \{j_0\}$, $A' = \{k \in A : \tau(q_{\mathrm{cur}}(k)) \neq 0\}$, $q'_{\mathrm{cur}} = \tau \circ q_{\mathrm{cur}}$, and $\mathrm{factors}'_{\mathrm{cur}} = (\mathrm{map}\;\tau) \circ \mathrm{factors}_{\mathrm{cur}}$ yields a valid active state with $|A'| < |A|$ and $|E'| = |E| + 1$, preserving containment in $\affspan_F(\mathrm{AffActive}(\cdot, X_2) \cup \{q_{\mathrm{cur}}(j) : j \in A\})$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+Because $q_{\mathrm{cur}}(i_{\min}) = \prod_{u \in \mathrm{factors}_{\mathrm{cur}}(i_{\min})} u$ depends on some variable $j_0 \in X_1$, at least one factor $u_{\mathrm{kill}} \in \mathrm{factors}_{\mathrm{cur}}(i_{\min})$ satisfies $j_0 \in \vars(u_{\mathrm{kill}})$. By Condition~(4), $j_0 \notin E$. By minimality of $i_{\min}$, every surviving gate $j \in A$ with $j < i_{\min}$ has no $X_1$-variables, hence lies in $R = F[X_2]$. By Condition~(3),
+\[
+  u_{\mathrm{kill}} \in \affspan_F\bigl(\mathrm{AffActive}(E, X_2) \cup R\bigr).
+\]
+Splitting off the single degree-$1$ generator $X_{j_0}$ (note $X_{j_0}$ cannot appear inside any polynomial in $R$, nor in any variable $X_v$ for $v \neq j_0$), we write
+\[
+  u_{\mathrm{kill}} = c \cdot X_{j_0} + r_{\mathrm{rest}},
+  \qquad c \in F \setminus \{0\}, \quad r_{\mathrm{rest}} \in \affspan_F\bigl(\mathrm{AffActive}(E \cup \{j_0\}, X_2) \cup R\bigr),
+\]
+with $e \notin \vars(r_{\mathrm{rest}})$ for every $e \in E \cup \{j_0\}$. Crucially, $r_{\mathrm{rest}}$ is allowed to be an \emph{arbitrary nonlinear polynomial} in $X_2$ contributed by the earlier gates $q_{\mathrm{cur}}(j)$ ($j < i_{\min}$). Define the $F$-algebra homomorphism $\tau$ by $\tau(X_{j_0}) = -c^{-1} r_{\mathrm{rest}}$ and $\tau(X_v) = X_v$ for $v \neq j_0$. Then $\tau(u_{\mathrm{kill}}) = c(-c^{-1}r_{\mathrm{rest}}) + r_{\mathrm{rest}} = 0$, killing $q_{\mathrm{cur}}(i_{\min})$ so $i_{\min} \notin A'$ and $|A'| < |A|$. Every variable in $E \cup \{j_0\}$ is absent from $\tau(\mathrm{AffActive}(E, X_2))$ and $\tau(R) = R$, so Conditions~(1)--(4) remain invariant under $\tau$.
+\end{proof}
+
+Iterating Lemma~\ref{lem:single_step} up to $d$ times yields a branching elimination invariant:
+
+\begin{lemma}[\texorpdfstring{$d$}{d}-Step Elimination Loop and \texorpdfstring{$X_2$}{X\_2}-Projection]\label{lem:loop}
+Let $S$ be a product sequence of length $m$ computing $\phi = (D \oplus \psi)$ over $X_1 \sqcup X_2$. After up to $d$ applications of Lemma~\ref{lem:single_step}, we obtain a valid active state $(A_d, E_d, q_{\mathrm{cur}}, \mathrm{factors}_{\mathrm{cur}})$ and an $F$-algebra endomorphism $\sigma = \tau_s \circ \cdots \circ \tau_1$ satisfying $|A_d| + |E_d| \le m$, fixing $X_2$ pointwise and $(X_1 \setminus E_d)$ pointwise, such that either:
+\begin{enumerate}
+  \item $|E_d| = d$ and $|A_d| + d \le m$, or
+  \item $|E_d| \le d$ and no active gate $k \in A_d$ contains any $X_1$-variable ($\forall k \in A_d,\, \vars(q_{\mathrm{cur}}(k)) \cap X_1 = \emptyset$).
+\end{enumerate}
+Moreover, whenever $\psi \subseteq \affspan_F(\mathrm{AffActive}(E, X_2) \cup q_{\mathrm{cur}}(A))$, setting $X_1 \mapsto 0$ induces a valid sequence $S'$ of length $|A|$ computing $\psi$, so $\Cinf(\psi) \le |A|$.
+\end{lemma}
+
+If $|A_d| \le m - (d+1)$ in Case~(1) (or if another $X_1$-dependent active gate remains in Case~(1), allowing one further application of Lemma~\ref{lem:single_step} to drop $|A|$ to $\le m - (d+1)$), projecting $X_1 \mapsto 0$ immediately produces a circuit for $\psi$ with at most $m - (d+1)$ product gates. The remaining obstacle is therefore the critical branch where:
+\[
+  \forall k \in A_d,\; \vars(q_{\mathrm{cur}}(k)) \cap X_1 = \emptyset
+  \qquad\text{and}\qquad
+  |A_d| + d = m.
+\]
+
+\section{Closing the Critical Branch \texorpdfstring{$|A_d| = m - d$}{|A\_d| = m - d} and Proofs of Main Theorems}
+
+Set $X_1 = [d] \sqcup [d]$ with left variables $x_1,\dots,x_d$ (indexed by $\mathrm{inl}(a)$) and right variables $y_1,\dots,y_d$ (indexed by $\mathrm{inr}(b)$), together with $X_2$-variables $z_w$ ($w \in X_2$). Write $\pi_{X_2 = 0} : F[X_1 \sqcup X_2] \to F[X_1]$ for the $F$-algebra specialization setting every $z_w \mapsto 0$.
+
+\begin{lemma}[Jacobian Rank Bound and Block Dichotomy]\label{lem:jacobian}
+Suppose $(A_d, E_d, \sigma)$ terminates with $\forall k \in A_d,\, \vars(q_{\mathrm{cur}}(k)) \cap X_1 = \emptyset$, and computes all target polynomials of $D$. For each $v \in X_1$, $p_v := \pi_{X_2=0}(\sigma(X_v))$ has total degree $\le 1$. Define the linear Jacobian map $\Phi : F^{X_1} \to F^d \times F^d$ by evaluating the homogeneous degree-$1$ parts of $(p_{\mathrm{inl}(a)})_{a=1}^d$ and $(p_{\mathrm{inr}(b)})_{b=1}^d$. Then:
+\begin{enumerate}
+  \item $\Phi$ is injective on the subspace $U = \{u \in F^{X_1} : \forall e \in E_d,\, u_e = 0\}$ of dimension $2d - |E_d|$,
+  \item $D.\mathrm{mul}(\Phi(u)_1, \Phi(u)_2) = 0$ for every $u \in F^{X_1}$, and hence $\dim \im(\Phi) \le d$ by Lemma~\ref{lem:zero_locus},
+  \item consequently $d \le |E_d|$, and whenever $|E_d| = d$, either $E_d = \{\mathrm{inl}(a) : a \in [d]\}$ (with $\im(\Phi)_1 = 0$) or $E_d = \{\mathrm{inr}(b) : b \in [d]\}$ (with $\im(\Phi)_2 = 0$).
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+Because $\sigma(X_v) \in \affspan_F(\mathrm{AffActive}(E_d, X_2) \cup R)$ and $\pi_{X_2=0}(R) \subseteq F$, every $p_v$ is affine in $X_1$. Furthermore, for $v \notin E_d$, $\sigma(X_v) = X_v$, so $\Phi(u)$ acts as the identity on all coordinates $v \notin E_d$, yielding injectivity on $U$ and $\dim \im(\Phi) \ge 2d - |E_d|$.
+
+For each output $P_s = \sum_{a,b} c_{a,b,s} x_a y_b$ of $D$, applying $\pi_{X_2=0} \circ \sigma$ maps $\mathrm{AffActive}(E_d, X_2)$ into degree-$\le 1$ affine polynomials in $F[X_1]$ and maps every surviving gate $q_{\mathrm{cur}}(k)$ ($k \in A_d$, which lies in $R$) into $F$. Hence $\pi_{X_2=0}(\sigma(P_s))$ has total degree $\le 1$, so its homogeneous quadratic part vanishes identically. Evaluating that homogeneous degree-$2$ component at $u \in F^{X_1}$ gives $D.\mathrm{mul}(\Phi(u)_1, \Phi(u)_2) = 0$. Applying Lemma~\ref{lem:zero_locus} to $W = \im(\Phi)$ forces one side of $\im(\Phi)$ to vanish, so $\dim \im(\Phi) \le d$ and therefore $2d - |E_d| \le d$, i.e.\ $d \le |E_d|$. If $|E_d| = d$ and $\im(\Phi)_1 = 0$, any $a$ with $\mathrm{inl}(a) \notin E_d$ would give $\Phi(e_{\mathrm{inl}(a)})_1(a) = 1 \neq 0$; hence $E_d = \{\mathrm{inl}(a) : a \in [d]\}$ (and symmetrically if $\im(\Phi)_2 = 0$).
+\end{proof}
+
+Lemma~\ref{lem:jacobian} already implies $d=1 \implies |E_d| \ge 1 \implies |A_d| \le m - 1$ whenever $\vars(q_{\mathrm{cur}}(k)) \cap X_1 = \emptyset$, proving Theorem~\ref{thm:direct_sum}(2) (since otherwise another $X_1$-elimination drops $|A_d| < m$). For $d \ge 2$, suppose toward a contradiction that the critical branch $|A_d| = m - d$ occurs; since $|A_d| + |E_d| \le m$ and $d \le |E_d|$, we have $|E_d| = d$, so Lemma~\ref{lem:jacobian}(3) gives either $E_d = \mathrm{inl}([d])$ or $E_d = \mathrm{inr}([d])$. By passing to the opposite algebra $D^{\mathrm{op}}$ via swapping $x \leftrightarrow y$, it suffices to refute the left block case $E_d = \mathrm{inl}([d])$ with $\im(\Phi)_1 = 0$.
+
+\begin{lemma}[Constant-Shift Collapse]\label{lem:shift_collapse}
+Assume $d \ge 2$, $|A_d| = m - d$, $E_d = \mathrm{inl}([d])$, and $\im(\Phi)_1 = 0$. Then for every $a \in [d]$, $\sigma(x_a) = \alpha_a \in F$ is a scalar constant (all $X_1$- and $X_2$-monomials vanish).
+\end{lemma}
+
+\begin{proof}
+Since $\mathrm{inr}(b) \notin E_d$, we have $\sigma(y_b) = y_b$. Write $Q_a := \sigma(x_a) \in \affspan_F(\mathrm{AffActive}(E_d, X_2) \cup R)$. The condition $\im(\Phi)_1 = 0$ says that in $\pi_{X_2=0}(Q_a)$, every coefficient of $y_b$ ($b \in [d]$) vanishes. Because elements of $R$ map to constants under $\pi_{X_2=0}$ while the affine part in $\affspan_F(\mathrm{AffActive}(E_d, X_2))$ contains no variables from $E_d = \mathrm{inl}([d])$, its coefficients on $y_b$ must also vanish identically. Thus $Q_a \in R = F[X_2]$ contains no $X_1$-variables at all.
+
+Now take any nonzero $X_2$-monomial $\mu \neq 0$, and define $v_\mu = (\mathrm{coeff}_\mu(Q_a))_{a=1}^d \in F^d$. For every $s \in [d]$, $\sigma(P_s) = \sum_{a,b} c_{a,b,s} Q_a y_b$ lies in $\affspan_F(\mathrm{AffActive}(E_d, X_2) \cup q_{\mathrm{cur}}(A_d))$. Let $t = \mu + e_{y_1}$ be the exponent vector adding one power of $y_1$ to $\mu$. Note that:
+(i) $t \neq 0$ (so the constant~$1$ has zero $t$-coefficient), (ii) $t$ cannot equal $e_{y_{b'}}$ because $\mu \neq 0$, nor $e_{z_w}$ ($w \in X_2$) because $t$ has degree~$1$ in $y_1$, and (iii) $t$ cannot occur in any $q_{\mathrm{cur}}(k) \in R$ ($k \in A_d$) because no surviving gate contains $X_1$-variables. Therefore $\mathrm{coeff}_t(\sigma(P_s)) = 0$. On the other hand, since $Q_a \in F[X_2]$, $\mathrm{coeff}_t(\sum_{a,b} c_{a,b,s} Q_a y_b) = \sum_a c_{a,1,s} v_{\mu,a} = (D.\mathrm{mul}(v_\mu, e_1))_s$. Thus $D.\mathrm{mul}(v_\mu, e_1) = 0$. Because $D$ has no zero divisors and $e_1 \neq 0$, $v_\mu = 0$ for all $\mu \neq 0$. Hence every $Q_a$ is a scalar $\alpha_a \in F$.
+\end{proof}
+
+\begin{lemma}[Shifted \texorpdfstring{$(1,1)$}{(1,1)}-Bilinear Contradiction]\label{lem:bilin_contradiction}
+Under the hypotheses of Lemma~\ref{lem:shift_collapse}, a contradiction follows.
+\end{lemma}
+
+\begin{proof}
+Define the shifted evaluation homomorphism $\psi_{\mathrm{loc}} : F[X_1 \sqcup X_2] \to F[X_1]$ by
+\[
+  \psi_{\mathrm{loc}}(x_a) = x_a + \alpha_a, \qquad
+  \psi_{\mathrm{loc}}(y_b) = y_b, \qquad
+  \psi_{\mathrm{loc}}(z_w) = 0 \quad (w \in X_2),
+\]
+and let $\pi_{X=0} : F[X_1] \to F[y_1,\dots,y_d]$ set $x_a \mapsto 0$ while fixing $y_b$. Since $\psi_{\mathrm{loc}}(x_a)|_{x=0} = \alpha_a = \pi_{X_2=0}(\sigma(x_a))$, we have $\pi_{X=0} \circ \psi_{\mathrm{loc}} = \pi_{X_2=0} \circ \sigma$.
+
+Define the bilinear $(1,1)$-matrix projection $\beta : F[X_1] \to M_d(F)$ extracting the degree-$(1,1)$ coefficient matrix $\beta(p)_{a,b} := \mathrm{coeff}_{x_a y_b}(p)$, and write $c_0(p) := \mathrm{coeff}_0(p)$, $\nabla_x(p) := (\mathrm{coeff}_{x_a}(p))_a$, and $\nabla_y(p) := (\mathrm{coeff}_{y_b}(p))_b$. For any $f, g \in F[X_1]$,
+\begin{align*}
+  \beta(fg) &= c_0(f)\beta(g) + c_0(g)\beta(f) + \nabla_x(f)\nabla_y(g)^{\mathsf{T}} + \nabla_x(g)\nabla_y(f)^{\mathsf{T}}, \\
+  \nabla_y(fg) &= c_0(f)\nabla_y(g) + c_0(g)\nabla_y(f).
+\end{align*}
+Now inspect the $m$ original product gates $q_0,\dots,q_{m-1}$ of $S$:
+\begin{itemize}
+  \item For each of the $d$ killed gates $k \notin A_d$, Lemma~\ref{lem:loop} guarantees a factor $u_k \in \mathrm{factors}(k)$ with $\sigma(u_k) = 0$, so $\pi_{X=0}(\psi_{\mathrm{loc}}(u_k)) = 0$. Therefore $c_0(\psi_{\mathrm{loc}}(u_k)) = 0$ and $\nabla_y(\psi_{\mathrm{loc}}(u_k)) = 0$. Writing $\psi_{\mathrm{loc}}(q_k) = \psi_{\mathrm{loc}}(u_k)\cdot p_{k,\mathrm{rest}}$, the product rule yields
+  \[
+    \beta(\psi_{\mathrm{loc}}(q_k)) \;=\; c_0(p_{k,\mathrm{rest}})\,\beta(\psi_{\mathrm{loc}}(u_k)) + \nabla_x(\psi_{\mathrm{loc}}(u_k)) \cdot \nabla_y(p_{k,\mathrm{rest}})^{\mathsf{T}}.
+  \]
+  Here the second term $R_k := \nabla_x(\psi_{\mathrm{loc}}(u_k)) \nabla_y(p_{k,\mathrm{rest}})^{\mathsf{T}}$ has rank $\le 1$.
+  \item For each surviving gate $k \in A_d$, every factor $u \in \mathrm{factors}(k)$ satisfies $\vars(\sigma(u)) \cap X_1 = \emptyset$ (otherwise $q_{\mathrm{cur}}(k) \neq 0$ would inherit a variable in $X_1$), so $\pi_{X=0}(\psi_{\mathrm{loc}}(u)) \in F$ is constant, forcing $\nabla_y(\psi_{\mathrm{loc}}(u)) = 0$. By induction on factor lists, all bilinear outer-product terms vanish for $\psi_{\mathrm{loc}}(q_k)$ as well, leaving only scalar combinations of $\beta(\psi_{\mathrm{loc}}(u))$ from earlier gates.
+\end{itemize}
+Let $V_R := \affspan_F\{R_k : k \notin A_d\} \le M_d(F)$, so $\dim V_R \le |\{k \notin A_d\}| = d$. Because $\beta$ vanishes on affine functions and $\beta(\psi_{\mathrm{loc}}(u_k))$ is a linear combination of $\beta(\psi_{\mathrm{loc}}(q_j))$ for $j < k$, a strong induction on $i \in \{0,\dots,m-1\}$ proves $\beta(\psi_{\mathrm{loc}}(q_i)) \in V_R$ for \emph{all} $i$. Consequently, for every target $P_s$ of $D$, $\beta(\psi_{\mathrm{loc}}(P_s)) = (c_{a,b,s})_{a,b} =: M_s \in V_R$.
+
+If $\{M_1,\dots,M_d\}$ are linearly dependent, some nontrivial $\sum_s \lambda_s M_s = 0$ contradicts Lemma~\ref{lem:rank1} (with $\ell = m = 0$). Otherwise $\dim \affspan_F\{M_1,\dots,M_d\} = d \ge \dim V_R$, forcing $\affspan_F\{M_1,\dots,M_d\} = V_R$ and $R_k \neq 0$ for any $k_0 \notin A_d$ (otherwise $\dim V_R \le d - 1$). Expanding $R_{k_0} \in \affspan_F\{M_1,\dots,M_d\}$ gives a nonzero $\lambda \in F^d$ such that $\sum_s \lambda_s M_s = R_{k_0} = \ell_{k_0} m_{k_0}^{\mathsf{T}}$, contradicting Lemma~\ref{lem:rank1}.
+\end{proof}
+
+\begin{proof}[Proof of Theorems~\ref{thm:direct_sum}, \ref{thm:tubal}, \ref{thm:oct_quat}, and Corollary~\ref{cor:complex}]
+Combine Lemma~\ref{lem:seq_equiv}, Lemma~\ref{lem:loop}, Lemma~\ref{lem:jacobian}, Lemma~\ref{lem:shift_collapse}, and Lemma~\ref{lem:bilin_contradiction} (together with $D \mapsto D^{\mathrm{op}}$ when $E_d = \mathrm{inr}([d])$) to obtain Theorem~\ref{thm:direct_sum}. Iterating Theorem~\ref{thm:direct_sum} over $r$ copies of $D=F$ and $c$ anisotropic $2$-dimensional division algebras $F[\tau]/(\tau^2 - p_\kappa \tau + q_\kappa)$ yields the lower bound $r + 3c$ in Theorem~\ref{thm:tubal}. For the matching upper bound over \emph{arbitrary} characteristic, each copy of $F$ uses $1$ product $u_i v_i$, and each quadratic block uses $3$ Karatsuba products
+\[
+  m_{\kappa,0} = a_{\kappa,0} b_{\kappa,0}, \qquad
+  m_{\kappa,1} = a_{\kappa,1} b_{\kappa,1}, \qquad
+  m_{\kappa,2} = (a_{\kappa,0} + a_{\kappa,1})(b_{\kappa,0} + b_{\kappa,1}),
+\]
+recovering the two outputs as $m_{\kappa,0} - q_\kappa m_{\kappa,1}$ and $m_{\kappa,2} - m_{\kappa,0} + (p_\kappa - 1) m_{\kappa,1}$ with total product count $r + 3c$ (avoiding division by~$2$ so the construction works in $\F_2$ as well). Over $\R$, $4(a^2 - p_\kappa ab + q_\kappa b^2) = (2a - p_\kappa b)^2 + (4q_\kappa - p_\kappa^2)b^2$ shows anisotropy whenever $p_\kappa^2 < 4q_\kappa$, giving Corollary~\ref{cor:complex}. Finally, checking absence of zero divisors in $\HH$ via Euler's $4$-square identity and in Cayley--Dickson $\OO$ via Degen's $8$-square identity yields Theorem~\ref{thm:oct_quat}.
+\end{proof}
+
+\section{Lean 4.36.0 Formalization and Exact Symbolic Companion}
+
+\subsection{Lean 4.36.0 + Mathlib4 Formalization}
+All results above are formalized in Lean~4.36.0 (\texttt{mathlib4}~\texttt{v4.36.0}, commit \texttt{fc4f59e577fe} pinned in \texttt{lake-manifest.json}) across four modular files under \texttt{UnboundedFanIn/} (\texttt{Model.lean}, \texttt{Elimination.lean}, \texttt{Bilinear.lean}, and \texttt{LowerBounds.lean}) together with the barrel module \texttt{UnboundedFanIn.lean}, and verified cleanly via \texttt{scripts/check\_axioms.lean} using only the three standard axioms \texttt{propext}, \texttt{Classical.choice}, and \texttt{Quot.sound}. Table~\ref{tab:lean_map} records the 1:1 correspondence between this manuscript and the Lean~4 kernel declarations.
+
+\begin{table}[htbp]
+\centering
+\caption{Correspondence between paper results and Lean~4.36.0 declarations (modules under \texttt{UnboundedFanIn/}).}
+\label{tab:lean_map}
+\footnotesize
+\renewcommand{\arraystretch}{1.15}
+\begin{tabularx}{\textwidth}{@{}l l >{\raggedright\arraybackslash}X@{}}
+\toprule
+Paper Reference & Module & Formal Identifier \\
+\midrule
+Def.~\ref{def:circuit}, Lem.~\ref{lem:seq_equiv} & \texttt{Model.lean} & \texttt{ArithCircuit}\newline \texttt{ArithCircuit.toCircuitSeq}\newline \texttt{CircuitSeq.toArithCircuit} \\
+Lemmas~\ref{lem:zero_locus}, \ref{lem:rank1} & \texttt{Model.lean} & \texttt{zero\_locus\_subspace\_dichotomy}\newline \texttt{divAlg\_no\_rank1\_combination} \\
+Lemmas~\ref{lem:single_step}, \ref{lem:loop} & \texttt{Elimination.lean} & \texttt{ValidActiveSeq}\newline \texttt{eliminate\_one\_step}\newline \texttt{eliminate\_loop} \\
+Lemma~\ref{lem:jacobian} & \texttt{Bilinear.lean} & \texttt{divAlg\_elim\_subspace\_properties} \\
+Lemmas~\ref{lem:shift_collapse}, \ref{lem:bilin_contradiction} & \texttt{Bilinear.lean} & \texttt{divAlg\_normal\_form\_contradiction\_left}\newline \texttt{divAlg\_normal\_form\_contradiction} \\
+Theorem~\ref{thm:direct_sum} ($d \ge 2$, $1$) & \texttt{LowerBounds.lean} & \texttt{divAlg\_direct\_sum\_unbounded\_fanin\_lb}\newline \texttt{field\_direct\_sum\_unbounded\_fanin\_lb} \\
+Theorem~\ref{thm:tubal} & \texttt{LowerBounds.lean} & \texttt{quad\_ext\_tubal\_ring\_exact} \\
+Corollary~\ref{cor:complex} & \texttt{LowerBounds.lean} & \texttt{real\_tubal\_ring\_exact}\newline \texttt{complex\_powers\_exact}\newline \texttt{complex\_cube\_exact} \\
+Theorem~\ref{thm:oct_quat} & \texttt{LowerBounds.lean} & \texttt{quaternions\_unbounded\_fanin\_lb}\newline \texttt{octonions\_unbounded\_fanin\_lb} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Exact Symbolic Verification and Exact-vs.-Approximate Separation}
+In addition to the Lean~4 proof, \texttt{verify/unbounded\_fanin\_verify.py} ($8/8$ standalone \texttt{pytest} checks) validates optimal $0$-error $r + 3c$ circuits over $\R$, $\C$, $\F_4/\F_2$ (exhaustive across all $16$ input points), and $\F_9/\F_3$; executes adversarial elimination on deeply nested high-fan-in obfuscated circuits for $\C$, $\HH$, $\OO$, and $M_2|_{a_{22}=0}$; verifies Branch~2 constant-shift $\alpha$ collapse; and quantitatively contrasts exact complexity against border/approximate circuits (Table~\ref{tab:exact_approx}).
+
+\begin{table}[htbp]
+\centering
+\caption{Exact unbounded fan-in complexity versus border and approximate circuits (verified symbolically in \texttt{unbounded\_fanin\_verify.py}).}
+\label{tab:exact_approx}
+\footnotesize
+\renewcommand{\arraystretch}{1.15}
+\begin{tabularx}{\textwidth}{@{}l >{\raggedright\arraybackslash}p{2.6cm} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X@{}}
+\toprule
+Problem & Exact $\Cinf$ & Approximate / Border Gate Count & Asymptotic Scaling \\
+\midrule
+$\C^3$ over $\R$ & $9$ (Cor.~\ref{cor:complex}) & $7$ (Spiizer Ex.~E.24, fan-ins $[24,20,\dots,20]$) & $1/(2\delta^2)$ constants, $2\delta^2$ coeff.\ error \\
+$M_2|_{a_{22}=0}$ & $6$ ($C_2 = \Cinf = 6$) & $5$ (Bini et al.~\cite{BiniEtAl1979}) & $\delta^{-1}$ constants, $\delta$ linear error \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{AI-Assistance and Methodology Disclosure}
+The proof discovery, Lean~4 formalization, and companion symbolic verification tests were developed using AI assistance under human direction. Because every theorem statement and proof step---starting directly from the Definition~A.1 DAG model---was compiled and checked against the independent Lean~4.36.0 kernel (plus symbolic verification in pure Python rationals and $\F_2$/$\F_3$), human readers need not take any unverified AI claim on trust: correctness is certified deterministically by the Lean~4 typechecker.
+
+\section{Scope, Limitations, and Open Problems}
+
+\begin{remark}[Model Scope]\label{rem:scope}
+Theorem~\ref{thm:direct_sum} applies strictly to \emph{exact}, \emph{division-free} unbounded fan-in circuits (Definition~A.1). In circuits permitting division gates (cf.\ Lemma~B.3 of~\cite{Spiizer2026}), polynomial ring homomorphisms $\tau$ do not directly preserve rational denominators, and in $\delta \to 0$ approximate circuits the $3c$ barrier drops to $2c+1$~\cite{Spiizer2026}. Note also that while $5q$ and $9s$ in Theorem~\ref{thm:oct_quat} are strict unbounded fan-in linear lower bounds via $d+1$, they are not tight with classical bilinear rank ($\ge 8q$ for $\HH$).
+\end{remark}
+
+Three concrete open problems remain:
+\begin{enumerate}
+  \item \textbf{Matrix multiplication $\Cinf(M_2) = 7$:} Spiizer~\cite{Spiizer2026} (Theorem~1.6, Corollary~E.17) established $6 \le \Cinf(M_2) \le 7$. In \texttt{verify/unbounded\_fanin\_verify.py}, classifying the six linear hyperplane orbits of $M_2|_{\ker \ell}$ over $\mathbb{Q}$ and $\F_2$ shows that four orbits satisfy the Lemma~E.13 quadratic Nullstellensatz rank criterion while two orbits (\texttt{Orbit~1}: $a_{22}=0$ and \texttt{Orbit~3a}: $a_{11}+b_{22}=0$) fail Lemma~E.13 yet still retain $6$-multiplication hardness. Extending topological elimination to close $\Cinf(M_2) = 7$ is a natural next step.
+  \item \textbf{Division gates (Lemma~B.3):} Can topological elimination over the function field $F(X_2)$ yield a direct-sum bound $(d+1) + C_\infty^{\mathrm{div}}(\psi)$ when division gates are permitted?
+  \item \textbf{Structural rigidity of $3c$-gate circuits:} Must every exact $3c$-product unbounded fan-in circuit computing $\C^c$ ($c \ge 2$) decouple, up to basis change and gauge equivalence, into $c$ independent $3$-product Karatsuba blocks?
+\end{enumerate}
+
+\begin{thebibliography}{99}
+
+\bibitem{AlderStrassen1981}
+A.~Alder and V.~Strassen, \emph{On the algorithmic complexity of associative algebras}, Theoretical Computer Science \textbf{15} (1981), no.~2, 201--211.
+
+\bibitem{BiniEtAl1979}
+D.~Bini, M.~Capovani, F.~Romani, and G.~Lotti, \emph{$O(n^{2.7799})$ complexity for $n \times n$ approximate matrix multiplication}, Information Processing Letters (1979).
+
+\bibitem{FiducciaZalcstein1977}
+C.~M. Fiduccia and Y.~Zalcstein, \emph{Algebras having linear multiplicative complexities}, Journal of the ACM \textbf{24} (1977), no.~2, 311--331.
+
+\bibitem{Grigoriev1978}
+D.~Yu. Grigoriev, \emph{Multiplicative complexity of a pair of bilinear forms and of the polynomial multiplication}, Mathematical Foundations of Computer Science (MFCS), Lecture Notes in Computer Science, Springer, 1978.
+
+\bibitem{Kumar2020}
+M.~Kumar, \emph{On top fan-in vs formal degree for depth-$3$ arithmetic circuits}, preprint \texttt{arXiv:1807.01856} (2018/2020).
+
+\bibitem{Pan1966}
+V.~Ya. Pan, \emph{Methods of computing values of polynomials}, Russian Mathematical Surveys \textbf{21} (1966), no.~1, 105--136.
+
+\bibitem{RSV2000}
+J.~Radhakrishnan, P.~Sen, and S.~Vishwanathan, \emph{Depth-3 arithmetic circuits for $S_n^2(X)$ and extensions of the Graham--Pollack theorem}, FSTTCS, Lecture Notes in Computer Science, Springer, 2000.
+
+\bibitem{ShpilkaWigderson2001}
+A.~Shpilka and A.~Wigderson, \emph{Depth-3 arithmetic circuits over fields of characteristic zero}, Computational Complexity (2001).
+
+\bibitem{Spiizer2026}
+Y.~Spiizer, \emph{Partial homogenization and the structure of optimal algebraic algorithms}, preprint \texttt{arXiv:2611.23622v1} (November 17, 2026).
+
+\bibitem{Strassen1973}
+V.~Strassen, \emph{Vermeidung von Divisionen}, Journal f{\"u}r die reine und angewandte Mathematik (1973).
+
+\bibitem{Winograd1970}
+S.~Winograd, \emph{On the number of multiplications necessary to compute certain functions}, Communications on Pure and Applied Mathematics \textbf{23} (1970), 165--179.
+
+\end{thebibliography}
+
+\end{document}

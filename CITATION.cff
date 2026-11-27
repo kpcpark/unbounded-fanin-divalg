@@ -1,0 +1,33 @@
+cff-version: 1.2.0
+message: "If you use this Lean 4 formalization, symbolic verifier, or paper, please cite it using these metadata."
+type: software
+title: "Unbounded Fan-In Lower Bounds for Finite-Dimensional Division Algebras and Exact Complexity C_infty(C^c) = 3c"
+authors:
+  - family-names: "Lee"
+    given-names: "Yoon-Jong"
+    affiliation: "Independent Researcher"
+    email: "kpclee22@gmail.com"
+    # orcid: "https://orcid.org/[ORCID]"
+license: MIT
+repository-code: "https://github.com/kpcpark/unbounded-fanin-divalg"
+url: "https://github.com/kpcpark/unbounded-fanin-divalg"
+doi: "[ZENODO_DOI]"
+keywords:
+  - algebraic complexity
+  - unbounded fan-in arithmetic circuits
+  - division algebras
+  - complex multiplication
+  - quaternions
+  - octonions
+  - Lean 4
+  - Mathlib4
+references:
+  - type: article
+    title: "Partial Homogenization and the Structure of Optimal Algebraic Algorithms"
+    authors:
+      - family-names: "Spiizer"
+        given-names: "Yuval"
+    year: 2026
+    identifiers:
+      - type: other
+        value: "arXiv:2611.23622v1"
