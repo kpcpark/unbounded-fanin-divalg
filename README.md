@@ -56,7 +56,7 @@ Every theorem in the formalization uses **only the three standard Lean axioms** 
 ## 3. Reproducing the Verification
 
 ### Lean 4.36.0 Kernel Check
-Install [elan](https://github.com/kpcpark/unbounded-fanin-divalg), fetch prebuilt Mathlib4 oleans, build the library, and audit theorem axioms:
+Install [elan](https://github.com/leanprover/elan), fetch prebuilt Mathlib4 oleans, build the library, and audit theorem axioms:
 
 ```bash
 lake exe cache get
