@@ -1,12 +1,20 @@
 \documentclass[11pt]{article}
 
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
 \usepackage[margin=1in]{geometry}
 \usepackage{amsmath,amssymb,amsthm,mathtools}
 \usepackage{booktabs}
 \usepackage{tabularx}
 \usepackage{array}
 \usepackage{microtype}
+\usepackage[hyphens]{url}
 \usepackage[hidelinks]{hyperref}
+\def\UrlBreaks{\do\/\do-\do_\do.}
+
+\emergencystretch=1.5em
+\allowdisplaybreaks[1]
+\DeclareRobustCommand{\code}[1]{{\upshape\ttfamily\def\_{\textunderscore\penalty0\hskip0pt\relax}#1}}
 
 \newtheorem{theorem}{Theorem}[section]
 \newtheorem{lemma}[theorem]{Lemma}
@@ -123,8 +131,18 @@ Over any commutative ring $F$ and variable set $V$, a polynomial tuple $\phi \in
 We call such a structure a \emph{product sequence} $S$ of length $m$.
 \end{lemma}
 
-\begin{proof}[Proof sketch]
-Forward: collect the product gates of $C$ in topological order as $q_0,\dots,q_{m-1}$; by induction on gate index in the DAG, every non-product gate evaluates into the $F$-linear span of $\{1\} \cup \{X_v\} \cup \{q_j : j \text{ precedes the gate}\}$. Backward: allocate input and constant gates for all generators appearing in the spans, one \texttt{sum} gate per factor $u \in \mathrm{factors}(i)$, one \texttt{prod} gate for each $q_i$, and one final \texttt{sum} gate per target $f \in \phi$. Each stage adds $0$ product gates except the $m$ allocations of $q_i$.
+\begin{proof}
+We establish both directions constructively, preserving \texttt{productCount} throughout.
+
+\emph{Forward direction ($C \implies S$).}
+Let $N$ be the number of gates of $C$, and let $p_0 < p_1 < \dots < p_{m-1} < N$ be the strictly increasing list of indices of all \texttt{prod} gates in $C$ (\texttt{prodIndices}), so $m = C.\mathrm{productCount}$. Set $q_i := \mathrm{eval}(g_{p_i})$ and $\mathrm{factors}(i) := [\,\mathrm{eval}(g_u) : u \in \mathrm{factors}(g_{p_i})\,]$ for each $0 \le i < m$, where any empty product gate evaluates to $1$ and still contributes $1$ to $m$. By strong induction on gate index $n < N$, we prove that whenever $n$ is a non-product gate (\texttt{var}, \texttt{const}, or \texttt{sum}),
+\[
+  \mathrm{eval}(g_n) \in \affspan_F\!\bigl(\{1\} \cup \{X_v : v \in V\} \cup \{q_j : j < m,\; p_j < n\}\bigr).
+\]
+For \texttt{var} and \texttt{const} gates this is immediate because $\{1\} \cup \{X_v : v \in V\}$ lies in the span. For $g_n = \texttt{sum}([(c_1, k_1), \dots, (c_r, k_r)])$ with each $k_t < n$ by the DAG invariant, every summand $g_{k_t}$ either satisfies $k_t = p_j$ for some $j$ with $p_j < n$ (so $\mathrm{eval}(g_{k_t}) = q_j$ is a generator) or is a non-product gate with $k_t < n$ (so the induction hypothesis gives $\mathrm{eval}(g_{k_t})$ in the span over $\{q_j : p_j < k_t \le n\}$); closing under $F$-linear combinations keeps $\mathrm{eval}(g_n)$ in the desired span. Applying this same dichotomy to each factor index $u < p_i$ of $g_{p_i}$ and noting $p_j < p_i \iff j < i$ (by strict monotonicity of $p_0 < \dots < p_{m-1}$) shows $\mathrm{factors}(i) \subseteq \affspan_F(\{1\} \cup \{X_v : v \in V\} \cup \{q_j : j < i\})$ with $q_i = \prod_{u \in \mathrm{factors}(i)} u$. Likewise each output gate $g_{o_s}$ (either a \texttt{prod} gate $q_j$ itself or a non-product gate) evaluates into $\affspan_F(\{1\} \cup \{X_v : v \in V\} \cup \{q_0, \dots, q_{m-1}\})$, so $S = (q, \mathrm{factors})$ computes $\phi$.
+
+\emph{Backward direction ($S \implies C$).}
+Given a product sequence $S = (q, \mathrm{factors})$ of length $m$ computing $\phi$, we build $C$ iteratively using an acyclic \texttt{CircuitBuilder} invariant preserving $C.\mathrm{productCount}$: any expression $h \in \affspan_F(\{1\} \cup \{X_v : v \in V\} \cup \{q_0, \dots, q_{k-1}\})$ can be synthesized onto a builder containing already-allocated wires $w_0,\dots,w_{k-1}$ evaluating to $q_0,\dots,q_{k-1}$ by appending one \texttt{const} or \texttt{var} gate (each costing $0$ products) for each term generator, followed by one \texttt{sum} gate taking the linear combination (again costing $0$ products). Starting from an empty builder ($0$ products) and proceeding for $k = 0, \dots, m-1$, we synthesize all factors $u \in \mathrm{factors}(k)$ (each lying in $\affspan_F(\{1\} \cup \{X_v\} \cup \{q_j : j < k\})$) without adding any \texttt{prod} gate, and then append one \texttt{prod} gate on those factor wires, yielding wire $w_k$ evaluating to $q_k$ and incrementing \texttt{productCount} by exactly $1$. After stage $k = m-1$, the builder has \texttt{productCount} $= m$, and we synthesize one linear-combination \texttt{sum} gate for each target $f \in \phi$ without adding any product gates, setting these final wires as the outputs of $C$. Thus $C$ computes $\phi$ with $C.\mathrm{productCount} = m$.
 \end{proof}
 
 Crucial for our characteristic-free proof (including $\F_2$) is that the next two division-algebra lemmas avoid Zariski density or infinite-field assumptions entirely.
@@ -191,21 +209,45 @@ Splitting off the single degree-$1$ generator $X_{j_0}$ (note $X_{j_0}$ cannot a
   u_{\mathrm{kill}} = c \cdot X_{j_0} + r_{\mathrm{rest}},
   \qquad c \in F \setminus \{0\}, \quad r_{\mathrm{rest}} \in \affspan_F\bigl(\mathrm{AffActive}(E \cup \{j_0\}, X_2) \cup R\bigr),
 \]
-with $e \notin \vars(r_{\mathrm{rest}})$ for every $e \in E \cup \{j_0\}$. Crucially, $r_{\mathrm{rest}}$ is allowed to be an \emph{arbitrary nonlinear polynomial} in $X_2$ contributed by the earlier gates $q_{\mathrm{cur}}(j)$ ($j < i_{\min}$). Define the $F$-algebra homomorphism $\tau$ by $\tau(X_{j_0}) = -c^{-1} r_{\mathrm{rest}}$ and $\tau(X_v) = X_v$ for $v \neq j_0$. Then $\tau(u_{\mathrm{kill}}) = c(-c^{-1}r_{\mathrm{rest}}) + r_{\mathrm{rest}} = 0$, killing $q_{\mathrm{cur}}(i_{\min})$ so $i_{\min} \notin A'$ and $|A'| < |A|$. Every variable in $E \cup \{j_0\}$ is absent from $\tau(\mathrm{AffActive}(E, X_2))$ and $\tau(R) = R$, so Conditions~(1)--(4) remain invariant under $\tau$.
+with $e \notin \vars(r_{\mathrm{rest}})$ for every $e \in E \cup \{j_0\}$. Crucially, $r_{\mathrm{rest}} = a_{\mathrm{rest}} + r_{\mathrm{gate}}$ where $a_{\mathrm{rest}} \in \affspan_F(\mathrm{AffActive}(E \cup \{j_0\}, X_2))$ and $r_{\mathrm{gate}} \in \affspan_F\{q_{\mathrm{cur}}(j) : j \in A,\; j < i_{\min}\}$. By minimality of $i_{\min}$, every $j \in A$ with $j < i_{\min}$ satisfies $\vars(q_{\mathrm{cur}}(j)) \cap X_1 = \emptyset$, so $q_{\mathrm{cur}}(j) \in R := F[X_2]$ and consequently $r_{\mathrm{gate}} \in R$. Define the $F$-algebra homomorphism $\tau : F[X_1 \sqcup X_2] \to F[X_1 \sqcup X_2]$ by $\tau(X_{j_0}) = -c^{-1} r_{\mathrm{rest}}$ and $\tau(X_v) = X_v$ for all $v \neq j_0$. Then $\tau|_R = \mathrm{id}_R$, $\tau(u_{\mathrm{kill}}) = c(-c^{-1}r_{\mathrm{rest}}) + r_{\mathrm{rest}} = 0$ (since $\tau$ fixes $r_{\mathrm{rest}}$), and hence $q'_{\mathrm{cur}}(i_{\min}) = \tau(q_{\mathrm{cur}}(i_{\min})) = 0$, giving $i_{\min} \notin A'$ and $|A'| < |A|$ with $|E'| = |E \cup \{j_0\}| = |E| + 1$. Moreover, for every $j \in A$ with $j < i_{\min}$, we have $\tau(q_{\mathrm{cur}}(j)) = q_{\mathrm{cur}}(j) \neq 0$, so $j \in A'$. We verify all four validity conditions for $(A', E', q'_{\mathrm{cur}}, \mathrm{factors}'_{\mathrm{cur}})$:
+\begin{itemize}
+  \item \emph{Conditions~(1)--(2):} Immediate from $q'_{\mathrm{cur}}(k) = \tau(\prod_{u \in \mathrm{factors}_{\mathrm{cur}}(k)} u) = \prod_{u' \in \mathrm{factors}'_{\mathrm{cur}}(k)} u'$ and $A' = \{k \in A : q'_{\mathrm{cur}}(k) \neq 0\}$.
+  \item \emph{Condition~(3) ($k \in A'$, $u' = \tau(u)$ with $u \in \mathrm{factors}_{\mathrm{cur}}(k)$):} Since $i_{\min} \notin A'$, either $k > i_{\min}$ or $k < i_{\min}$.
+  If $k > i_{\min}$, apply $\tau$ to the Condition~(3) expression for $u$: every generator $v \neq j_0$ in $\mathrm{AffActive}(E, X_2)$ maps to itself inside $\mathrm{AffActive}(E', X_2)$; $\tau(X_{j_0}) = -c^{-1}(a_{\mathrm{rest}} + r_{\mathrm{gate}})$ has $a_{\mathrm{rest}} \in \affspan_F(\mathrm{AffActive}(E', X_2))$ and $r_{\mathrm{gate}} \in \affspan_F\{q'_{\mathrm{cur}}(j) : j \in A',\, j < i_{\min} < k\}$ (because $q'_{\mathrm{cur}}(j) = q_{\mathrm{cur}}(j) \neq 0$ for $j \in A$ with $j < i_{\min}$); and every $q_{\mathrm{cur}}(j)$ ($j \in A$, $j < k$) maps either to $q'_{\mathrm{cur}}(j)$ (if $j \in A'$) or to $0$ (if $j \notin A'$).
+  If $k < i_{\min}$, then by minimality of $i_{\min}$, $q_{\mathrm{cur}}(k) \neq 0$ has $\vars(q_{\mathrm{cur}}(k)) \cap X_1 = \emptyset$. Because $F[X_1 \sqcup X_2]$ is an integral domain and $q_{\mathrm{cur}}(k) = \prod_{w \in \mathrm{factors}_{\mathrm{cur}}(k)} w \neq 0$, every factor obeys $\vars(u) \subseteq \vars(q_{\mathrm{cur}}(k)) \subseteq X_2$, so $\tau(u) = u$. Define the auxiliary $F$-algebra endomorphism $\rho$ by $\rho(X_{j_0}) = 0$ and $\rho(X_v) = X_v$ for $v \neq j_0$. Then $\rho(u) = u = \tau(u)$, and applying $\rho$ to the Condition~(3) span for $u$ sends $\mathrm{AffActive}(E, X_2)$ into $\affspan_F(\mathrm{AffActive}(E', X_2))$ (annihilating $X_{j_0}$ without introducing $r_{\mathrm{gate}}$) while fixing each $q_{\mathrm{cur}}(j) \in R$ ($j \in A$, $j < k < i_{\min}$), so $\rho(q_{\mathrm{cur}}(j)) = q'_{\mathrm{cur}}(j)$ with $j \in A'$.
+  \item \emph{Condition~(4):} We proceed by strong induction on $k \in \{0,\dots,m-1\}$ with $k \in A'$. Fix $e \in E'$. For every $u' \in \mathrm{factors}'_{\mathrm{cur}}(k)$, Condition~(3) places $u'$ in the $F$-linear span of $\mathrm{AffActive}(E', X_2)$ (whose elements avoid $E'$ by definition) together with $\{q'_{\mathrm{cur}}(j) : j \in A',\, j < k\}$ (whose elements avoid $E'$ by the induction hypothesis). Hence $e \notin \vars(u')$ for all $u'$, and therefore $e \notin \vars(q'_{\mathrm{cur}}(k))$.
+\end{itemize}
+By the exact same generator check on $\mathrm{AffActive}(E, X_2) \cup q_{\mathrm{cur}}(A)$ (where $j < i_{\min} < m$ implies $r_{\mathrm{gate}} \in \affspan_F q'_{\mathrm{cur}}(A')$), $\tau$ maps $\affspan_F(\mathrm{AffActive}(E, X_2) \cup q_{\mathrm{cur}}(A))$ into $\affspan_F(\mathrm{AffActive}(E', X_2) \cup q'_{\mathrm{cur}}(A'))$, while $\tau(X_v) \in \affspan_F(\mathrm{AffActive}(E', X_2) \cup R)$ for $v = j_0$ and $\tau(X_v) = X_v$ for $v \neq j_0$.
 \end{proof}
 
 Iterating Lemma~\ref{lem:single_step} up to $d$ times yields a branching elimination invariant:
 
 \begin{lemma}[\texorpdfstring{$d$}{d}-Step Elimination Loop and \texorpdfstring{$X_2$}{X\_2}-Projection]\label{lem:loop}
-Let $S$ be a product sequence of length $m$ computing $\phi = (D \oplus \psi)$ over $X_1 \sqcup X_2$. After up to $d$ applications of Lemma~\ref{lem:single_step}, we obtain a valid active state $(A_d, E_d, q_{\mathrm{cur}}, \mathrm{factors}_{\mathrm{cur}})$ and an $F$-algebra endomorphism $\sigma = \tau_s \circ \cdots \circ \tau_1$ satisfying $|A_d| + |E_d| \le m$, fixing $X_2$ pointwise and $(X_1 \setminus E_d)$ pointwise, such that either:
+Let $S = (q, \mathrm{factors})$ be a product sequence of length $m$ computing $\phi = (D \oplus \psi)$ over $X_1 \sqcup X_2$, and write $R := F[X_2]$. For every $d \in \N$, iterating Lemma~\ref{lem:single_step} $s \le d$ times produces a valid active state $(A_d, E_d, q_{\mathrm{cur}}, \mathrm{factors}_{\mathrm{cur}})$ and an $F$-algebra endomorphism $\sigma = \tau_s \circ \cdots \circ \tau_1$ satisfying all six invariants:
 \begin{enumerate}
-  \item $|E_d| = d$ and $|A_d| + d \le m$, or
-  \item $|E_d| \le d$ and no active gate $k \in A_d$ contains any $X_1$-variable ($\forall k \in A_d,\, \vars(q_{\mathrm{cur}}(k)) \cap X_1 = \emptyset$).
+  \item $q_{\mathrm{cur}}(k) = \sigma(q_k)$ and $\mathrm{factors}_{\mathrm{cur}}(k) = [\,\sigma(u) : u \in \mathrm{factors}(k)\,]$ for all $k \in \{0,\dots,m-1\}$;
+  \item for every $k \notin A_d$, there exists $u \in \mathrm{factors}(k)$ with $\sigma(u) = 0$;
+  \item $\sigma(X_y) = X_y$ for all $y \in X_2$, and $\sigma(X_x) = X_x$ for all $x \in X_1 \setminus E_d$;
+  \item for all $e \in E_d$ and $v \in X_1 \sqcup X_2$, $e \notin \vars(\sigma(X_v))$, and for all $x \in X_1$, $\sigma(X_x) \in \affspan_F(\mathrm{AffActive}(E_d,\allowbreak X_2) \cup R)$;
+  \item for all $f \in \phi$, $\sigma(f) \in \affspan_F(\mathrm{AffActive}(E_d, X_2) \cup q_{\mathrm{cur}}(A_d))$;
+  \item $|A_d| + |E_d| \le m$, and either $|E_d| = d$ (so $|A_d| + d \le m$) or $|E_d| \le d$ and no active gate $k \in A_d$ contains any $X_1$-variable ($\forall k \in A_d,\, \vars(q_{\mathrm{cur}}(k)) \cap X_1 = \emptyset$).
 \end{enumerate}
-Moreover, whenever $\psi \subseteq \affspan_F(\mathrm{AffActive}(E, X_2) \cup q_{\mathrm{cur}}(A))$, setting $X_1 \mapsto 0$ induces a valid sequence $S'$ of length $|A|$ computing $\psi$, so $\Cinf(\psi) \le |A|$.
+Moreover, for any valid active state $(A, E, q_{\mathrm{cur}}, \mathrm{factors}_{\mathrm{cur}})$ and endomorphism $\sigma$ fixing $X_2$ pointwise such that $\sigma(\psi) \subseteq \affspan_F(\mathrm{AffActive}(E, X_2) \cup q_{\mathrm{cur}}(A))$ (treating $\psi \subseteq F[X_2] \hookrightarrow F[X_1 \sqcup X_2]$), setting $X_1 \mapsto 0$ induces a valid product sequence $S'$ over $X_2$ of length $|A|$ computing $\psi$, and hence $\Cinf(\psi) \le |A|$ via Lemma~\ref{lem:seq_equiv}.
 \end{lemma}
 
-If $|A_d| \le m - (d+1)$ in Case~(1) (or if another $X_1$-dependent active gate remains in Case~(1), allowing one further application of Lemma~\ref{lem:single_step} to drop $|A|$ to $\le m - (d+1)$), projecting $X_1 \mapsto 0$ immediately produces a circuit for $\psi$ with at most $m - (d+1)$ product gates. The remaining obstacle is therefore the critical branch where:
+\begin{proof}
+We construct the loop invariants by induction on the step budget $d$. At $d = 0$ (no elimination steps), set $\sigma = \mathrm{id}$, $E_0 = \emptyset$, $q_{\mathrm{cur}} = q$, $\mathrm{factors}_{\mathrm{cur}} = \mathrm{factors}$, and $A_0 = \{k < m : q_k \neq 0\}$. Conditions~(1) and (3)--(5) hold immediately (with $\mathrm{AffActive}(\emptyset, X_2) = \{1\} \cup \{X_v : v \in X_1 \sqcup X_2\}$), while Condition~(2) holds because $F[X_1 \sqcup X_2]$ is an integral domain: $k \notin A_0 \implies \prod_{u \in \mathrm{factors}(k)} u = q_k = 0 \implies 0 \in \mathrm{factors}(k)$. Also $|A_0| + |E_0| = |A_0| \le m$, giving~(6).
+
+For the inductive step $d \to d+1$, if the state at step $d$ already satisfies $|E_d| \le d$ and $\forall k \in A_d,\, \vars(q_{\mathrm{cur}}(k)) \cap X_1 = \emptyset$, we keep the same state and endomorphism $\sigma$ (which trivially satisfies $|E_d| \le d+1$). Otherwise $|E_d| = d$ and there exists $k \in A_d$ with $\vars(q_{\mathrm{cur}}(k)) \cap X_1 \neq \emptyset$. Applying Lemma~\ref{lem:single_step} returns $j_0 \notin E_d$, $(A', E', q'_{\mathrm{cur}}, \mathrm{factors}'_{\mathrm{cur}})$ with $E' = E_d \cup \{j_0\}$, $|E'| = d+1$, $|A'| < |A_d|$ (so $|A'| + |E'| \le |A_d| + |E_d| \le m$), and $\tau$. Put $\sigma' := \tau \circ \sigma$. Invariant~(1) follows from $q'_{\mathrm{cur}} = \tau \circ q_{\mathrm{cur}}$ and $\mathrm{factors}'_{\mathrm{cur}} = \mathrm{map}(\tau) \circ \mathrm{factors}_{\mathrm{cur}}$. For~(2), if $k \notin A_d$ the old factor annihilated by $\sigma$ is also annihilated by $\tau \circ \sigma$; if $k \in A_d \setminus A'$ then $\prod_{u \in \mathrm{factors}(k)} \sigma'(u) = \tau(q_{\mathrm{cur}}(k)) = 0$ in the integral domain $F[X_1 \sqcup X_2]$, yielding a factor $u \in \mathrm{factors}(k)$ with $\sigma'(u) = 0$. Invariant~(3) holds because $\tau$ fixes $X_2$ and $X_1 \setminus \{j_0\}$ pointwise. For~(4), if $e \in E'$ and $v \in X_1 \sqcup X_2$, every variable $w \in \vars(\sigma(X_v))$ satisfies $w \notin \mathrm{inl}(E_d)$ by~(4) at step $d$; if $w = X_{j_0}$ then $e \notin \vars(\tau(X_{j_0}))$, while if $w = X_x$ ($x \neq j_0$) or $w \in X_2$ then $\tau(X_w) = X_w$ avoids $e \in E' = E_d \cup \{j_0\}$, so $e \notin \vars(\tau(\sigma(X_v)))$. Similarly, since $\tau(\mathrm{AffActive}(E_d, X_2)) \subseteq \affspan_F(\mathrm{AffActive}(E', X_2) \cup R)$ and $\tau(R) = R$, we obtain $\sigma'(X_x) \in \affspan_F(\mathrm{AffActive}(E', X_2) \cup R)$ for all $x \in X_1$. Invariant~(5) follows from the target-preservation property of Lemma~\ref{lem:single_step}.
+
+For the $X_2$-projection statement, let $\pi_2 : F[X_1 \sqcup X_2] \to F[X_2]$ be the evaluation homomorphism sending $X_x \mapsto 0$ ($x \in X_1$) and $X_y \mapsto X_y$ ($y \in X_2$). Notice $\pi_2(\mathrm{AffActive}(E, X_2)) \subseteq \affspan_F(\{1\} \cup \{X_y : y \in X_2\})$. Let $e_A : \{0, \dots, |A|-1\} \xrightarrow{\sim} A$ be the unique order-preserving bijection onto the active index set $A \subseteq \{0, \dots, m-1\}$, and define a product sequence $S' = (q', \mathrm{factors}')$ of length $|A|$ over $X_2$ by
+\[
+  q'_i := \pi_2(q_{\mathrm{cur}}(e_A(i))), \qquad \mathrm{factors}'(i) := [\,\pi_2(u) : u \in \mathrm{factors}_{\mathrm{cur}}(e_A(i))\,].
+\]
+By Condition~(1) for $(A, E, q_{\mathrm{cur}}, \mathrm{factors}_{\mathrm{cur}})$ and multiplicativity of $\pi_2$, $q'_i = \prod_{u' \in \mathrm{factors}'(i)} u'$. For any $u' = \pi_2(u) \in \mathrm{factors}'(i)$, Condition~(3) writes $u \in \affspan_F(\mathrm{AffActive}(E, X_2) \cup \{q_{\mathrm{cur}}(j) : j \in A,\, j < e_A(i)\})$; because $e_A$ is an order isomorphism, $j \in A$ and $j < e_A(i)$ imply $j' := e_A^{-1}(j) < i$ with $\pi_2(q_{\mathrm{cur}}(j)) = q'_{j'}$, so $u' \in \affspan_F(\{1\} \cup \{X_y : y \in X_2\} \cup \{q'_{j'} : j' < i\})$. Finally, for each $g \in \psi \subseteq F[X_2]$, $\sigma$ fixes $X_2$ pointwise, so $\pi_2(\sigma(g)) = \pi_2(g) = g$, whereas $\sigma(g) \in \affspan_F(\mathrm{AffActive}(E, X_2) \cup q_{\mathrm{cur}}(A))$ maps under $\pi_2$ into $\affspan_F(\{1\} \cup \{X_y : y \in X_2\} \cup \{q'_0, \dots, q'_{|A|-1}\})$. Thus $S'$ is a valid product sequence of length $|A|$ computing $\psi$, and Lemma~\ref{lem:seq_equiv} converts $S'$ into an arithmetic circuit $C'$ over $X_2$ computing $\psi$ with $C'.\mathrm{productCount} = |A|$.
+\end{proof}
+
+If $|A_d| \le m - (d+1)$ in Lemma~\ref{lem:loop}(6) (or if $|A_d| = m - d$ in the $|E_d| = d$ branch of Lemma~\ref{lem:loop}(6) while another $X_1$-dependent active gate still remains in $A_d$, allowing one further application of Lemma~\ref{lem:single_step} to drop $|A|$ to $\le m - (d+1)$), projecting $X_1 \mapsto 0$ immediately produces a circuit for $\psi$ with at most $m - (d+1)$ product gates. The remaining obstacle is therefore the critical branch where:
 \[
   \forall k \in A_d,\; \vars(q_{\mathrm{cur}}(k)) \cap X_1 = \emptyset
   \qquad\text{and}\qquad
@@ -228,7 +270,7 @@ Suppose $(A_d, E_d, \sigma)$ terminates with $\forall k \in A_d,\, \vars(q_{\mat
 \begin{proof}
 Because $\sigma(X_v) \in \affspan_F(\mathrm{AffActive}(E_d, X_2) \cup R)$ and $\pi_{X_2=0}(R) \subseteq F$, every $p_v$ is affine in $X_1$. Furthermore, for $v \notin E_d$, $\sigma(X_v) = X_v$, so $\Phi(u)$ acts as the identity on all coordinates $v \notin E_d$, yielding injectivity on $U$ and $\dim \im(\Phi) \ge 2d - |E_d|$.
 
-For each output $P_s = \sum_{a,b} c_{a,b,s} x_a y_b$ of $D$, applying $\pi_{X_2=0} \circ \sigma$ maps $\mathrm{AffActive}(E_d, X_2)$ into degree-$\le 1$ affine polynomials in $F[X_1]$ and maps every surviving gate $q_{\mathrm{cur}}(k)$ ($k \in A_d$, which lies in $R$) into $F$. Hence $\pi_{X_2=0}(\sigma(P_s))$ has total degree $\le 1$, so its homogeneous quadratic part vanishes identically. Evaluating that homogeneous degree-$2$ component at $u \in F^{X_1}$ gives $D.\mathrm{mul}(\Phi(u)_1, \Phi(u)_2) = 0$. Applying Lemma~\ref{lem:zero_locus} to $W = \im(\Phi)$ forces one side of $\im(\Phi)$ to vanish, so $\dim \im(\Phi) \le d$ and therefore $2d - |E_d| \le d$, i.e.\ $d \le |E_d|$. If $|E_d| = d$ and $\im(\Phi)_1 = 0$, any $a$ with $\mathrm{inl}(a) \notin E_d$ would give $\Phi(e_{\mathrm{inl}(a)})_1(a) = 1 \neq 0$; hence $E_d = \{\mathrm{inl}(a) : a \in [d]\}$ (and symmetrically if $\im(\Phi)_2 = 0$).
+For each output $P_s = \sum_{a,b} c_{a,b,s} x_a y_b$ of $D$, applying $\pi_{X_2=0} \circ \sigma$ maps $\mathrm{AffActive}(E_d, X_2)$ into degree-$\le 1$ affine polynomials in $F[X_1]$ and maps every surviving gate $q_{\mathrm{cur}}(k)$ ($k \in A_d$, which lies in $R = F[X_2]$) into $F$. Hence $\pi_{X_2=0}(\sigma(P_s))$ has total degree $\le 1$ in $F[X_1]$, so its \emph{formal} homogeneous degree-$2$ component in $F[X_1]$ vanishes identically: $\mathrm{hom}_2(\pi_{X_2=0}(\sigma(P_s))) = 0$. Writing $\pi_{X_2=0}(\sigma(X_v)) = c_v + \ell_v$ with $c_v \in F$ and $\ell_v$ homogeneous linear ($\ell_v(u) = \Phi(u)$ coordinatewise), expanding $P_s$ yields $\mathrm{hom}_2(\pi_{X_2=0}(\sigma(P_s))) = \sum_{a,b} c_{a,b,s}\,\ell_{\mathrm{inl}(a)}\,\ell_{\mathrm{inr}(b)} = 0$ in $F[X_1]$. Evaluating this formal polynomial identity at any $u \in F^{X_1}$ gives $D.\mathrm{mul}(\Phi(u)_1, \Phi(u)_2) = 0$ (valid over every field, including $\F_2$, because linear forms evaluate directly without needing vanishing-ideal arguments). Applying Lemma~\ref{lem:zero_locus} to $W = \im(\Phi)$ forces one side of $\im(\Phi)$ to vanish, so $\dim \im(\Phi) \le d$ and therefore $2d - |E_d| \le d$, i.e.\ $d \le |E_d|$. If $|E_d| = d$ and $\im(\Phi)_1 = 0$, any $a$ with $\mathrm{inl}(a) \notin E_d$ would give $\Phi(e_{\mathrm{inl}(a)})_1(a) = 1 \neq 0$; hence $E_d = \{\mathrm{inl}(a) : a \in [d]\}$ (and symmetrically if $\im(\Phi)_2 = 0$).
 \end{proof}
 
 Lemma~\ref{lem:jacobian} already implies $d=1 \implies |E_d| \ge 1 \implies |A_d| \le m - 1$ whenever $\vars(q_{\mathrm{cur}}(k)) \cap X_1 = \emptyset$, proving Theorem~\ref{thm:direct_sum}(2) (since otherwise another $X_1$-elimination drops $|A_d| < m$). For $d \ge 2$, suppose toward a contradiction that the critical branch $|A_d| = m - d$ occurs; since $|A_d| + |E_d| \le m$ and $d \le |E_d|$, we have $|E_d| = d$, so Lemma~\ref{lem:jacobian}(3) gives either $E_d = \mathrm{inl}([d])$ or $E_d = \mathrm{inr}([d])$. By passing to the opposite algebra $D^{\mathrm{op}}$ via swapping $x \leftrightarrow y$, it suffices to refute the left block case $E_d = \mathrm{inl}([d])$ with $\im(\Phi)_1 = 0$.
@@ -255,71 +297,127 @@ Define the shifted evaluation homomorphism $\psi_{\mathrm{loc}} : F[X_1 \sqcup X
   \psi_{\mathrm{loc}}(y_b) = y_b, \qquad
   \psi_{\mathrm{loc}}(z_w) = 0 \quad (w \in X_2),
 \]
-and let $\pi_{X=0} : F[X_1] \to F[y_1,\dots,y_d]$ set $x_a \mapsto 0$ while fixing $y_b$. Since $\psi_{\mathrm{loc}}(x_a)|_{x=0} = \alpha_a = \pi_{X_2=0}(\sigma(x_a))$, we have $\pi_{X=0} \circ \psi_{\mathrm{loc}} = \pi_{X_2=0} \circ \sigma$.
+and let $\pi_{X=0} : F[X_1] \to F[X_1]$ set $x_a \mapsto 0$ while fixing $y_b$ (with image $F[y_1,\dots,y_d] \subseteq F[X_1]$). Since $\psi_{\mathrm{loc}}(x_a) = x_a + \alpha_a$ maps under $\pi_{X=0}$ to $\alpha_a = \pi_{X_2=0}(\sigma(x_a))$, while $\psi_{\mathrm{loc}}(y_b) = y_b = \pi_{X_2=0}(\sigma(y_b))$ and $\psi_{\mathrm{loc}}(z_w) = 0 = \pi_{X_2=0}(\sigma(z_w))$ for $w \in X_2$, both $F$-algebra homomorphisms agree on all generators of $F[X_1 \sqcup X_2]$, giving the formal identity $\pi_{X=0} \circ \psi_{\mathrm{loc}} = \pi_{X_2=0} \circ \sigma : F[X_1 \sqcup X_2] \to F[X_1]$.
 
-Define the bilinear $(1,1)$-matrix projection $\beta : F[X_1] \to M_d(F)$ extracting the degree-$(1,1)$ coefficient matrix $\beta(p)_{a,b} := \mathrm{coeff}_{x_a y_b}(p)$, and write $c_0(p) := \mathrm{coeff}_0(p)$, $\nabla_x(p) := (\mathrm{coeff}_{x_a}(p))_a$, and $\nabla_y(p) := (\mathrm{coeff}_{y_b}(p))_b$. For any $f, g \in F[X_1]$,
+Define the bilinear $(1,1)$-matrix projection $\beta : F[X_1] \to M_d(F)$ extracting the formal degree-$(1,1)$ coefficient matrix $\beta(p)_{a,b} := \mathrm{coeff}_{x_a y_b}(p)$, and write $c_0(p) := \mathrm{coeff}_0(p)$, $\nabla_x(p) := (\mathrm{coeff}_{x_a}(p))_a$, and $\nabla_y(p) := (\mathrm{coeff}_{y_b}(p))_b$. Comparing the $x_a y_b$- and $y_b$-coefficients of a product via antidiagonal exponent splits in $F[X_1]$ gives, for all $f, g \in F[X_1]$,
 \begin{align*}
   \beta(fg) &= c_0(f)\beta(g) + c_0(g)\beta(f) + \nabla_x(f)\nabla_y(g)^{\mathsf{T}} + \nabla_x(g)\nabla_y(f)^{\mathsf{T}}, \\
   \nabla_y(fg) &= c_0(f)\nabla_y(g) + c_0(g)\nabla_y(f).
 \end{align*}
-Now inspect the $m$ original product gates $q_0,\dots,q_{m-1}$ of $S$:
-\begin{itemize}
-  \item For each of the $d$ killed gates $k \notin A_d$, Lemma~\ref{lem:loop} guarantees a factor $u_k \in \mathrm{factors}(k)$ with $\sigma(u_k) = 0$, so $\pi_{X=0}(\psi_{\mathrm{loc}}(u_k)) = 0$. Therefore $c_0(\psi_{\mathrm{loc}}(u_k)) = 0$ and $\nabla_y(\psi_{\mathrm{loc}}(u_k)) = 0$. Writing $\psi_{\mathrm{loc}}(q_k) = \psi_{\mathrm{loc}}(u_k)\cdot p_{k,\mathrm{rest}}$, the product rule yields
-  \[
-    \beta(\psi_{\mathrm{loc}}(q_k)) \;=\; c_0(p_{k,\mathrm{rest}})\,\beta(\psi_{\mathrm{loc}}(u_k)) + \nabla_x(\psi_{\mathrm{loc}}(u_k)) \cdot \nabla_y(p_{k,\mathrm{rest}})^{\mathsf{T}}.
-  \]
-  Here the second term $R_k := \nabla_x(\psi_{\mathrm{loc}}(u_k)) \nabla_y(p_{k,\mathrm{rest}})^{\mathsf{T}}$ has rank $\le 1$.
-  \item For each surviving gate $k \in A_d$, every factor $u \in \mathrm{factors}(k)$ satisfies $\vars(\sigma(u)) \cap X_1 = \emptyset$ (otherwise $q_{\mathrm{cur}}(k) \neq 0$ would inherit a variable in $X_1$), so $\pi_{X=0}(\psi_{\mathrm{loc}}(u)) \in F$ is constant, forcing $\nabla_y(\psi_{\mathrm{loc}}(u)) = 0$. By induction on factor lists, all bilinear outer-product terms vanish for $\psi_{\mathrm{loc}}(q_k)$ as well, leaving only scalar combinations of $\beta(\psi_{\mathrm{loc}}(u))$ from earlier gates.
-\end{itemize}
-Let $V_R := \affspan_F\{R_k : k \notin A_d\} \le M_d(F)$, so $\dim V_R \le |\{k \notin A_d\}| = d$. Because $\beta$ vanishes on affine functions and $\beta(\psi_{\mathrm{loc}}(u_k))$ is a linear combination of $\beta(\psi_{\mathrm{loc}}(q_j))$ for $j < k$, a strong induction on $i \in \{0,\dots,m-1\}$ proves $\beta(\psi_{\mathrm{loc}}(q_i)) \in V_R$ for \emph{all} $i$. Consequently, for every target $P_s$ of $D$, $\beta(\psi_{\mathrm{loc}}(P_s)) = (c_{a,b,s})_{a,b} =: M_s \in V_R$.
+Notice also that $\beta$ and $\nabla_y$ vanish identically on affine polynomials in $F[X_1]$ (degree $\le 1$) and that $\pi_{X=0}(p) = 0$ implies $c_0(p) = 0$ and $\nabla_y(p) = 0$ (whereas $\nabla_x(p)$ may remain nonzero), while $\pi_{X=0}(p) \in F$ implies $\nabla_y(p) = 0$.
 
-If $\{M_1,\dots,M_d\}$ are linearly dependent, some nontrivial $\sum_s \lambda_s M_s = 0$ contradicts Lemma~\ref{lem:rank1} (with $\ell = m = 0$). Otherwise $\dim \affspan_F\{M_1,\dots,M_d\} = d \ge \dim V_R$, forcing $\affspan_F\{M_1,\dots,M_d\} = V_R$ and $R_{k_0} \neq 0$ for any $k_0 \notin A_d$ (otherwise $\dim V_R \le d - 1$). Expanding $R_{k_0} \in \affspan_F\{M_1,\dots,M_d\}$ gives a nonzero $\lambda \in F^d$ such that $\sum_s \lambda_s M_s = R_{k_0} = \ell_{k_0} m_{k_0}^{\mathsf{T}}$, contradicting Lemma~\ref{lem:rank1}.
+For each killed gate $k \notin A_d$, Lemma~\ref{lem:loop}(2) selects a factor $u_k \in \mathrm{factors}(k)$ with $\sigma(u_k) = 0$. Writing $w_{k,\mathrm{rest}} := \prod_{w \in \mathrm{factors}(k) \setminus \{u_k\}} w$ (one occurrence of $u_k$ erased from the factor list) so that $q_k = u_k \cdot w_{k,\mathrm{rest}}$, and setting $p_{k,\mathrm{rest}} := \psi_{\mathrm{loc}}(w_{k,\mathrm{rest}})$, define the rank-$\le 1$ matrix
+\[
+  R_k := \nabla_x(\psi_{\mathrm{loc}}(u_k)) \nabla_y(p_{k,\mathrm{rest}})^{\mathsf{T}} \in M_d(F) \qquad (k \notin A_d),
+\]
+and set $V_R := \affspan_F\{R_k : k \notin A_d\} \le M_d(F)$. By strong induction on gate index $k \in \{0,\dots,m-1\}$, we verify for every gate $k$ that:
+(i)~$\beta(\psi_{\mathrm{loc}}(q_k)) \in V_R$, and
+(ii)~if $k \in A_d$, then additionally $\nabla_y(\psi_{\mathrm{loc}}(q_k)) = 0$.
+Assume~(i) holds for all $j < k$. Then every $u \in \mathrm{factors}(k)$ lies in $\affspan_F(\{1, X_v\} \cup \{q_j : j < k\})$, so applying $\beta \circ \psi_{\mathrm{loc}}$ kills $\{1, X_v\}$ and places $\beta(\psi_{\mathrm{loc}}(u)) \in V_R$:
+\begin{itemize}
+  \item \emph{Case $k \notin A_d$:} Since $\sigma(u_k) = 0$, we have $\pi_{X=0}(\psi_{\mathrm{loc}}(u_k)) = \pi_{X_2=0}(\sigma(u_k)) = 0$, forcing $c_0(\psi_{\mathrm{loc}}(u_k)) = 0$ and $\nabla_y(\psi_{\mathrm{loc}}(u_k)) = 0$. Applying the bilinear product rule to $\psi_{\mathrm{loc}}(q_k) = \psi_{\mathrm{loc}}(u_k) \cdot p_{k,\mathrm{rest}}$ gives
+  \begin{align*}
+    \beta(\psi_{\mathrm{loc}}(q_k))
+    &= c_0(p_{k,\mathrm{rest}})\,\beta(\psi_{\mathrm{loc}}(u_k)) + \nabla_x(\psi_{\mathrm{loc}}(u_k)) \nabla_y(p_{k,\mathrm{rest}})^{\mathsf{T}} \\
+    &= c_0(p_{k,\mathrm{rest}})\,\beta(\psi_{\mathrm{loc}}(u_k)) + R_k.
+  \end{align*}
+  Since $\beta(\psi_{\mathrm{loc}}(u_k)) \in V_R$ by the strong induction hypothesis and $R_k \in V_R$ by definition, $\beta(\psi_{\mathrm{loc}}(q_k)) \in V_R$.
+  \item \emph{Case $k \in A_d$:} By the termination hypothesis of Lemma~\ref{lem:jacobian},
+  \[
+    q_{\mathrm{cur}}(k) \;=\; \sigma(q_k) \;=\; \prod_{u \in \mathrm{factors}(k)} \sigma(u) \;\neq\; 0
+  \]
+  contains no $X_1$-variables. Since $F[X_1 \sqcup X_2]$ is an integral domain, every factor $u \in \mathrm{factors}(k)$ obeys $\vars(\sigma(u)) \subseteq \vars(q_{\mathrm{cur}}(k)) \subseteq X_2$, so $\pi_{X=0}(\psi_{\mathrm{loc}}(u)) = \pi_{X_2=0}(\sigma(u)) \in F$ is a scalar, forcing $\nabla_y(\psi_{\mathrm{loc}}(u)) = 0$ alongside $\beta(\psi_{\mathrm{loc}}(u)) \in V_R$. Inducting jointly over prefixes $L$ of $\mathrm{factors}(k)$ proves the coupled invariant $\nabla_y(\psi_{\mathrm{loc}}(\prod L)) = 0 \;\wedge\; \beta(\psi_{\mathrm{loc}}(\prod L)) \in V_R$: the empty product $1$ has $\nabla_y(1) = 0$ and $\beta(1) = 0 \in V_R$; appending $u$ to a partial product $p$ satisfying $\nabla_y = 0 \wedge \beta \in V_R$ kills both outer-product terms in $\beta(\psi_{\mathrm{loc}}(u)\psi_{\mathrm{loc}}(p))$ and leaves
+  \[
+    \nabla_y(\psi_{\mathrm{loc}}(u p)) = c_0(\psi_{\mathrm{loc}}(u))\nabla_y(\psi_{\mathrm{loc}}(p)) + c_0(\psi_{\mathrm{loc}}(p))\nabla_y(\psi_{\mathrm{loc}}(u)) = 0
+  \]
+  and $\beta(\psi_{\mathrm{loc}}(u p)) = c_0(\psi_{\mathrm{loc}}(u))\beta(\psi_{\mathrm{loc}}(p)) + c_0(\psi_{\mathrm{loc}}(p))\beta(\psi_{\mathrm{loc}}(u)) \in V_R$.
+\end{itemize}
+This closes the strong induction on $k$, so $\beta(\psi_{\mathrm{loc}}(q_i)) \in V_R$ for \emph{all} $i < m$, where $\dim V_R \le |\{k \notin A_d\}| = d$ (because $|A_d| = m - d$). Because each target polynomial $P_s = \sum_{a,b} c_{a,b,s} x_a y_b$ of $D$ lies in $\affspan_F(\{1, X_v\} \cup \{q_0,\dots,q_{m-1}\})$, we obtain
+\[
+  M_s := (c_{a,b,s})_{a,b} \;=\; \beta\bigl(\psi_{\mathrm{loc}}(P_s)\bigr) \;\in\; V_R \qquad (s \in \{1,\dots,d\}).
+\]
+
+If $\{M_1,\dots,M_d\}$ are linearly dependent over $F$, some nontrivial $\sum_s \lambda_s M_s = 0$ contradicts Lemma~\ref{lem:rank1} (with $\ell = m = 0$). Otherwise $\dim \affspan_F\{M_1,\dots,M_d\} = d \ge \dim V_R$, forcing $\affspan_F\{M_1,\dots,M_d\} = V_R$ and $R_{k_0} \neq 0$ for any fixed $k_0 \notin A_d$ (otherwise $\dim V_R \le d - 1$). Expanding $R_{k_0} \in \affspan_F\{M_1,\dots,M_d\}$ produces a nonzero $\lambda \in F^d$ such that $\sum_s \lambda_s M_s = R_{k_0} = \nabla_x(\psi_{\mathrm{loc}}(u_{k_0})) \nabla_y(p_{k_0,\mathrm{rest}})^{\mathsf{T}}$, contradicting Lemma~\ref{lem:rank1}.
 \end{proof}
 
 \begin{proof}[Proof of Theorems~\ref{thm:direct_sum}, \ref{thm:tubal}, \ref{thm:oct_quat}, and Corollary~\ref{cor:complex}]
-Combine Lemma~\ref{lem:seq_equiv}, Lemma~\ref{lem:loop}, Lemma~\ref{lem:jacobian}, Lemma~\ref{lem:shift_collapse}, and Lemma~\ref{lem:bilin_contradiction} (together with $D \mapsto D^{\mathrm{op}}$ when $E_d = \mathrm{inr}([d])$) to obtain Theorem~\ref{thm:direct_sum}. Iterating Theorem~\ref{thm:direct_sum} over $r$ copies of $D=F$ and $c$ anisotropic $2$-dimensional division algebras $F[\tau]/(\tau^2 - p_\kappa \tau + q_\kappa)$ yields the lower bound $r + 3c$ in Theorem~\ref{thm:tubal}. For the matching upper bound over \emph{arbitrary} characteristic, each copy of $F$ uses $1$ product $u_i v_i$, and each quadratic block uses $3$ Karatsuba products
+\emph{Theorem~\ref{thm:direct_sum}.}
+Let $C$ compute $D \oplus \psi$ with $m := C.\mathrm{productCount}$, and let $S$ be the product sequence of length $m$ from Lemma~\ref{lem:seq_equiv}. For $d \ge 2$, apply Lemma~\ref{lem:loop} with step budget $d$ to obtain $(A_d, E_d, q_{\mathrm{cur}}, \mathrm{factors}_{\mathrm{cur}})$ and $\sigma$. If $|A_d| + (d + 1) \le m$, Lemma~\ref{lem:loop}'s $X_2$-projection yields $C'$ computing $\psi$ with $C'.\mathrm{productCount} = |A_d| \le m - (d + 1)$. Otherwise, in Branch~1 ($|E_d| = d$ and $|A_d| + d \le m$, forcing $|A_d| + d = m$), if some active gate $k \in A_d$ still contains an $X_1$-variable, applying Lemma~\ref{lem:single_step} one further time eliminates a variable and gives $(A', E', q'_{\mathrm{cur}}, \mathrm{factors}'_{\mathrm{cur}})$ with $|A'| < |A_d| = m - d$ (so $|A'| + (d + 1) \le m$) and endomorphism $\tau \circ \sigma$ still fixing $X_2$ pointwise and preserving $\sigma(\psi) \subseteq \affspan_F(\mathrm{AffActive}(E', X_2) \cup q'_{\mathrm{cur}}(A'))$; projecting onto $X_2$ gives $C'$ with $C'.\mathrm{productCount} = |A'| \le m - (d + 1)$. If no active gate $k \in A_d$ contains an $X_1$-variable (in either Branch~1 with $|A_d| + d = m$, or Branch~2 where Lemma~\ref{lem:jacobian} gives $d \le |E_d| \le d$, so $|E_d| = d$ and again $|A_d| + d = m$ unless $|A_d| + (d + 1) \le m$), Lemma~\ref{lem:jacobian}, Lemma~\ref{lem:shift_collapse}, and Lemma~\ref{lem:bilin_contradiction} produce a contradiction (directly when $E_d = \{\mathrm{inl}(a) : a \in [d]\}$, and after swapping $X_1 = \mathrm{inl}([d]) \leftrightarrow \mathrm{inr}([d])$ via the opposite division algebra $D^{\mathrm{op}}$ when $E_d = \{\mathrm{inr}(b) : b \in [d]\}$).
+
+For $d = 1$ ($D = F$, so $x_1 y_1$ is the single block target), apply Lemma~\ref{lem:loop} with step budget $0$ (zero elimination steps, $E_0 = \emptyset$, $|A_0| \le m$). If some $k \in A_0$ contains an $X_1$-variable ($x_1$ or $y_1$), one application of Lemma~\ref{lem:single_step} yields $|A'| < |A_0| \le m$ and $X_2$-projection produces $C'$ computing $\psi$ with $C'.\mathrm{productCount} = |A'| \le m - 1$. Otherwise $\forall k \in A_0,\, \vars(q_{\mathrm{cur}}(k)) \cap X_1 = \emptyset$, and Lemma~\ref{lem:jacobian} (which holds for all $d \ge 1$) forces $1 = d \le |E_0| = 0$, a contradiction.
+
+\emph{Theorem~\ref{thm:tubal} and Corollary~\ref{cor:complex}.}
+First verify that for each quadratic algebra $Q_\kappa = F[\tau]/(\tau^2 - p_\kappa \tau + q_\kappa)$ in basis $\{1, \tau\}$, multiplication $(a_0 + a_1 \tau)(b_0 + b_1 \tau) = (a_0 b_0 - q_\kappa a_1 b_1) + (a_0 b_1 + a_1 b_0 + p_\kappa a_1 b_1)\tau$ has no zero divisors in \emph{any} characteristic whenever $a^2 - p_\kappa a b + q_\kappa b^2 = 0 \implies a = b = 0$: if both outputs $h_0 := a_0 b_0 - q_\kappa a_1 b_1$ and $h_1 := a_0 b_1 + a_1 b_0 + p_\kappa a_1 b_1$ vanish, the polynomial identity
+\[
+  \bigl(a_0^2 - p_\kappa a_0(-a_1) + q_\kappa (-a_1)^2\bigr)\, b_1 \;=\; a_0\, h_1 - a_1\, h_0 \;=\; 0
+\]
+forces either $a_0 = a_1 = 0$ (by anisotropy) or $b_1 = 0$; in the latter case $h_0 = a_0 b_0 = 0$ and $h_1 = a_1 b_0 = 0$, so either $b_0 = 0$ (hence $b = 0$) or $a_0 = a_1 = 0$ (hence $a = 0$). For the lower bound $r + 3c \le C.\mathrm{productCount}$, induct on $(r, c) \in \N \times \N$: at $(r, c) = (0, 0)$ the bound $0 \le C.\mathrm{productCount}$ is immediate; peeling off one $F$-coordinate from $(r+1, c)$ via Theorem~\ref{thm:direct_sum} ($d = 1$) drops product count by at least $1$, and peeling off one $Q_\kappa$-block from $(0, c+1)$ via Theorem~\ref{thm:direct_sum} ($d = 2$) drops product count by at least $2 + 1 = 3$. For the matching upper bound over \emph{arbitrary} fields $F$ (including $\F_2$), the base case $(0, 0)$ computes the empty target list with $0$ products, each copy of $F$ uses $1$ product $u_i v_i$, and each quadratic block uses the $3$ division-free Karatsuba products
 \[
   m_{\kappa,0} = a_{\kappa,0} b_{\kappa,0}, \qquad
   m_{\kappa,1} = a_{\kappa,1} b_{\kappa,1}, \qquad
   m_{\kappa,2} = (a_{\kappa,0} + a_{\kappa,1})(b_{\kappa,0} + b_{\kappa,1}),
 \]
-recovering the two outputs as $m_{\kappa,0} - q_\kappa m_{\kappa,1}$ and $m_{\kappa,2} - m_{\kappa,0} + (p_\kappa - 1) m_{\kappa,1}$ with total product count $r + 3c$ (avoiding division by~$2$ so the construction works in $\F_2$ as well). Over $\R$, $4(a^2 - p_\kappa ab + q_\kappa b^2) = (2a - p_\kappa b)^2 + (4q_\kappa - p_\kappa^2)b^2$ shows anisotropy whenever $p_\kappa^2 < 4q_\kappa$, giving Corollary~\ref{cor:complex}. Finally, checking absence of zero divisors in $\HH$ via Euler's $4$-square identity and in Cayley--Dickson $\OO$ via Degen's $8$-square identity yields Theorem~\ref{thm:oct_quat}.
+with linear outputs $m_{\kappa,0} - q_\kappa m_{\kappa,1} = a_{\kappa,0}b_{\kappa,0} - q_\kappa a_{\kappa,1}b_{\kappa,1}$ and $m_{\kappa,2} - m_{\kappa,0} + (p_\kappa - 1)m_{\kappa,1} = a_{\kappa,0}b_{\kappa,1} + a_{\kappa,1}b_{\kappa,0} + p_\kappa a_{\kappa,1}b_{\kappa,1}$, using a total of $r + 3c$ product gates.
+
+Over $\R$, the identity $4(a^2 - p_\kappa ab + q_\kappa b^2) = (2a - p_\kappa b)^2 + (4q_\kappa - p_\kappa^2)b^2$ shows that $p_\kappa^2 < 4q_\kappa$ implies anisotropy (vanishing forces $(4q_\kappa - p_\kappa^2)b^2 = 0 \implies b = 0 \implies 2a = 0 \implies a = 0$), proving Theorem~\ref{thm:tubal}'s exact bound $r + 3c$ over $\R$. Taking $r = 0$, $p_\kappa = 0$, $q_\kappa = 1$ (so $0 < 4$) yields $\Cinf(\C^c) = 3c$ for every $c \in \N$ (Corollary~\ref{cor:complex}).
+
+\emph{Theorem~\ref{thm:oct_quat}.}
+For $\HH$ ($d = 4$ over $\R$), define the standard Hamilton product on $\R^4$ via basis rules $e_0 = 1$, $e_1^2 = e_2^2 = e_3^2 = -1$, $e_1 e_2 = e_3 = -e_2 e_1$, $e_2 e_3 = e_1 = -e_3 e_2$, $e_3 e_1 = e_2 = -e_1 e_3$:
+\begin{align*}
+  (xy)_0 &= x_0 y_0 - x_1 y_1 - x_2 y_2 - x_3 y_3, &
+  (xy)_1 &= x_0 y_1 + x_1 y_0 + x_2 y_3 - x_3 y_2, \\
+  (xy)_2 &= x_0 y_2 - x_1 y_3 + x_2 y_0 + x_3 y_1, &
+  (xy)_3 &= x_0 y_3 + x_1 y_2 - x_2 y_1 + x_3 y_0.
+\end{align*}
+Euler's $4$-square identity gives $\|xy\|_2^2 = \|x\|_2^2 \|y\|_2^2$; thus $xy = 0 \implies \|x\|_2^2 = 0$ or $\|y\|_2^2 = 0 \implies x = 0$ or $y = 0$. For $\OO = \HH \times \HH$ ($d = 8$ over $\R$), write $x = (x_{\mathrm{lo}}, x_{\mathrm{hi}})$, $y = (y_{\mathrm{lo}}, y_{\mathrm{hi}}) \in \HH^2$ with Cayley--Dickson multiplication
+\[
+  x \cdot y \;=\; \bigl(x_{\mathrm{lo}} y_{\mathrm{lo}} - \overline{y_{\mathrm{hi}}} x_{\mathrm{hi}},\;\; y_{\mathrm{hi}} x_{\mathrm{lo}} + x_{\mathrm{hi}} \overline{y_{\mathrm{lo}}}\bigr), \qquad
+  \overline{(q_0, q_1, q_2, q_3)} := (q_0, -q_1, -q_2, -q_3).
+\]
+Using quaternion associativity, $\|\overline{u}\|_{\HH}^2 = \|u\|_{\HH}^2$, $\|uv\|_{\HH}^2 = \|u\|_{\HH}^2\|v\|_{\HH}^2$, and the inner-product adjoint identities $\langle uv, w \rangle = \langle u, w\overline{v} \rangle = \langle v, \overline{u}w \rangle$, the cross-terms in $\|x_{\mathrm{lo}} y_{\mathrm{lo}} - \overline{y_{\mathrm{hi}}} x_{\mathrm{hi}}\|_{\HH}^2 + \|y_{\mathrm{hi}} x_{\mathrm{lo}} + x_{\mathrm{hi}} \overline{y_{\mathrm{lo}}}\|_{\HH}^2$ satisfy
+\[
+  \langle x_{\mathrm{lo}} y_{\mathrm{lo}},\, \overline{y_{\mathrm{hi}}} x_{\mathrm{hi}} \rangle
+  = \langle y_{\mathrm{hi}} x_{\mathrm{lo}} y_{\mathrm{lo}},\, x_{\mathrm{hi}} \rangle
+  = \langle y_{\mathrm{hi}} x_{\mathrm{lo}},\, x_{\mathrm{hi}} \overline{y_{\mathrm{lo}}} \rangle,
+\]
+canceling identically to give Degen's $8$-square identity $\|x \cdot y\|_2^2 = \|x\|_2^2 \|y\|_2^2$. Hence $\OO$ has no zero divisors. Finally, inducting on $q \in \N$ (respectively $s \in \N$) by peeling off one copy of $\HH$ ($d = 4$) or $\OO$ ($d = 8$) at a time via Theorem~\ref{thm:direct_sum} (matching the variable-block bijection and preserving product count) proves $5q \le C.\mathrm{productCount}$ and $9s \le C.\mathrm{productCount}$.
 \end{proof}
 
 \section{Lean 4.36.0 Formalization and Exact Symbolic Companion}
 
 \subsection{Lean 4.36.0 + Mathlib4 Formalization}
-All results above are formalized in Lean~4.36.0 (\texttt{mathlib4}~\texttt{v4.36.0}, commit \texttt{fc4f59e577fe}, pinned in \path{lake-manifest.json}). The proof spans four modules under \path{UnboundedFanIn/} (\path{Model.lean}, \path{Elimination.lean}, \path{Bilinear.lean}, and \path{LowerBounds.lean}) plus the barrel module \path{UnboundedFanIn.lean}, and is audited via \path{scripts/check_axioms.lean} using only the three standard axioms \texttt{propext}, \texttt{Classical.choice}, and \texttt{Quot.sound}. Table~\ref{tab:lean_map} records the 1:1 correspondence between this manuscript and the Lean~4 kernel declarations.
+All results above are formalized in Lean~4.36.0 (\code{mathlib4}~\code{v4.36.0}, commit \code{fc4f59e577fe}, pinned in \code{lake-manifest.json}). The proof spans four modules under \path{UnboundedFanIn/} (\code{Model.lean}, \code{Elimination.lean}, \code{Bilinear.lean}, and \code{LowerBounds.lean}) plus the barrel module \code{UnboundedFanIn.lean}, and is audited via \path{scripts/check_axioms.lean} using only the three standard axioms \code{propext}, \code{Classical.choice}, and \code{Quot.sound}. Table~\ref{tab:lean_map} records the 1:1 correspondence between this manuscript and the Lean~4 kernel declarations.
 
 \begin{table}[htbp]
 \centering
-\caption{Correspondence between paper results and Lean~4.36.0 declarations (modules under \texttt{UnboundedFanIn/}).}
+\caption{Correspondence between paper results and Lean~4.36.0 declarations (modules under \code{UnboundedFanIn/}).}
 \label{tab:lean_map}
 \footnotesize
 \renewcommand{\arraystretch}{1.15}
-\begin{tabularx}{\textwidth}{@{}l l >{\raggedright\arraybackslash}X@{}}
+\begin{tabularx}{\textwidth}{@{} >{\raggedright\arraybackslash}p{4.0cm} >{\raggedright\arraybackslash}p{3.35cm} >{\raggedright\arraybackslash}X @{}}
 \toprule
 Paper Reference & Module & Formal Identifier \\
 \midrule
-Def.~\ref{def:circuit}, Lem.~\ref{lem:seq_equiv} & \texttt{Model.lean} & \texttt{ArithCircuit}\newline \texttt{ArithCircuit.toCircuitSeq}\newline \texttt{CircuitSeq.toArithCircuit} \\
-Lemmas~\ref{lem:zero_locus}, \ref{lem:rank1} & \texttt{Model.lean} & \texttt{zero\_locus\_subspace\_dichotomy}\newline \texttt{divAlg\_no\_rank1\_combination} \\
-Lemmas~\ref{lem:single_step}, \ref{lem:loop} & \texttt{Elimination.lean} & \texttt{ValidActiveSeq}\newline \texttt{eliminate\_one\_step}\newline \texttt{eliminate\_loop} \\
-Lemma~\ref{lem:jacobian} & \texttt{Bilinear.lean} & \texttt{divAlg\_elim\_subspace\_properties} \\
-Lemmas~\ref{lem:shift_collapse}, \ref{lem:bilin_contradiction} & \texttt{Bilinear.lean} & \texttt{divAlg\_normal\_form\_contradiction\_left}\newline \texttt{divAlg\_normal\_form\_contradiction} \\
-Theorem~\ref{thm:direct_sum} ($d \ge 2$, $1$) & \texttt{LowerBounds.lean} & \texttt{divAlg\_direct\_sum\_unbounded\_fanin\_lb}\newline \texttt{field\_direct\_sum\_unbounded\_fanin\_lb} \\
-Theorem~\ref{thm:tubal} & \texttt{LowerBounds.lean} & \texttt{quad\_ext\_tubal\_ring\_exact} \\
-Corollary~\ref{cor:complex} & \texttt{LowerBounds.lean} & \texttt{real\_tubal\_ring\_exact}\newline \texttt{complex\_powers\_exact}\newline \texttt{complex\_cube\_exact} \\
-Theorem~\ref{thm:oct_quat} & \texttt{LowerBounds.lean} & \texttt{quaternions\_unbounded\_fanin\_lb}\newline \texttt{octonions\_unbounded\_fanin\_lb} \\
+Def.~\ref{def:circuit}, Lem.~\ref{lem:seq_equiv} & \code{Model.lean} & \code{ArithCircuit}\newline \code{ArithCircuit.toCircuitSeq}\newline \code{CircuitSeq.toArithCircuit} \\
+Lemmas~\ref{lem:zero_locus}, \ref{lem:rank1} & \code{Model.lean} & \code{zero\_locus\_subspace\_dichotomy}\newline \code{divAlg\_no\_rank1\_combination} \\
+Lemmas~\ref{lem:single_step}, \ref{lem:loop} & \code{Elimination.lean} & \code{ValidActiveSeq}\newline \code{eliminate\_one\_step}\newline \code{eliminate\_loop}\newline \code{project\_psi\_of\_state}\newline \code{project\_psi\_of\_elimResult} \\
+Lemma~\ref{lem:jacobian} & \code{Bilinear.lean} & \code{divAlg\_elim\_subspace\_properties} \\
+Lemmas~\ref{lem:shift_collapse}, \ref{lem:bilin_contradiction} & \code{Bilinear.lean} & \code{divAlg\_normal\_form\_contradiction\_left}\newline \code{divAlg\_normal\_form\_contradiction} \\
+Theorem~\ref{thm:direct_sum} ($d \ge 2$, $1$) & \code{LowerBounds.lean} & \code{divAlg\_direct\_sum\_unbounded\_fanin\_lb}\newline \code{field\_direct\_sum\_unbounded\_fanin\_lb} \\
+Theorem~\ref{thm:tubal} & \code{LowerBounds.lean} & \code{quad\_ext\_tubal\_ring\_exact} \\
+Corollary~\ref{cor:complex} & \code{LowerBounds.lean} & \code{real\_tubal\_ring\_exact}\newline \code{complex\_powers\_exact}\newline \code{complex\_cube\_exact} \\
+Theorem~\ref{thm:oct_quat} & \code{LowerBounds.lean} & \code{quaternions\_unbounded\_fanin\_lb}\newline \code{octonions\_unbounded\_fanin\_lb} \\
+Unified Summary & \code{UnboundedFanIn.lean} & \code{main\_theorems\_summary} \\
 \bottomrule
 \end{tabularx}
 \end{table}
 
 \subsection{Exact Symbolic Verification and Exact-vs.-Approximate Separation}
-In addition to the Lean~4 proof, \texttt{verify/unbounded\_fanin\_verify.py} ($8/8$ standalone \texttt{pytest} checks) validates optimal $0$-error $r + 3c$ circuits over $\R$, $\C$, $\F_4/\F_2$ (exhaustive across all $16$ input points), and $\F_9/\F_3$; executes adversarial elimination on deeply nested high-fan-in obfuscated circuits for $\C$, $\HH$, $\OO$, and $M_2|_{a_{22}=0}$; verifies Branch~2 constant-shift $\alpha$ collapse; and quantitatively contrasts exact complexity against border/approximate circuits (Table~\ref{tab:exact_approx}).
+In addition to the Lean~4 proof, \path{verify/unbounded_fanin_verify.py} ($8/8$ standalone \code{pytest} checks) validates optimal $0$-error $r + 3c$ circuits over $\R$, $\C$, $\F_4/\F_2$ (exhaustive across all $16$ input points), and $\F_9/\F_3$; executes adversarial elimination on deeply nested high-fan-in obfuscated circuits for $\C$, $\HH$, $\OO$, and $M_2|_{a_{22}=0}$; verifies Branch~2 constant-shift $\alpha$ collapse; and quantitatively contrasts exact complexity against border/approximate circuits (Table~\ref{tab:exact_approx}).
 
 \begin{table}[htbp]
 \centering
-\caption{Exact unbounded fan-in complexity versus border and approximate circuits (verified symbolically in \texttt{unbounded\_fanin\_verify.py}).}
+\caption{Exact unbounded fan-in complexity versus border and approximate circuits (verified symbolically in \code{unbounded\_fanin\_verify.py}).}
 \label{tab:exact_approx}
 \footnotesize
 \renewcommand{\arraystretch}{1.15}
@@ -334,7 +432,7 @@ $M_2|_{a_{22}=0}$ & $6$ ($C_2 = \Cinf = 6$) & $5$ (Bini et al.~\cite{BiniEtAl197
 \end{table}
 
 \subsection{AI-Assistance and Methodology Disclosure}
-The proof discovery, Lean~4 formalization, and companion symbolic verification tests were developed using AI assistance under human direction. Because every theorem statement and proof step---starting directly from the Definition~A.1 DAG model---was compiled and checked against the independent Lean~4.36.0 kernel (plus symbolic verification in pure Python rationals and $\F_2$/$\F_3$), human readers need not take any unverified AI claim on trust: correctness is certified deterministically by the Lean~4 typechecker.
+In the interest of complete scholarly transparency regarding attribution: the detailed proof discovery and technical constructions, the Lean~4.36.0 formalization, the companion Python exact symbolic verifier, and the drafting of the manuscript text were predominantly generated by AI systems orchestrated and directed by the author. The human author selected the target open problems from~\cite{Spiizer2026}, steered the overall elimination and normal-form pipeline, audited the formalization of Definition~\ref{def:circuit} and the exact main-theorem statements against the literature, and enforced scope boundaries and referee-level consistency checks throughout. Because every theorem statement and proof step---starting directly from the Definition~A.1 DAG model---was compiled and checked against the independent Lean~4.36.0 kernel (plus exact symbolic verification in pure Python over $\mathbb{Q}$, $\F_2$, and $\F_3$), readers need not take any unverified AI claim on trust: correctness is certified deterministically by the Lean~4 typechecker and laid out in full in Sections~2--4.
 
 \section{Scope, Limitations, and Open Problems}
 
@@ -344,7 +442,7 @@ Theorem~\ref{thm:direct_sum} applies strictly to \emph{exact}, \emph{division-fr
 
 Three concrete open problems remain:
 \begin{enumerate}
-  \item \textbf{Matrix multiplication $\Cinf(M_2) = 7$:} Spiizer~\cite{Spiizer2026} (Theorem~1.6, Corollary~E.17) established $6 \le \Cinf(M_2) \le 7$. In \texttt{verify/unbounded\_fanin\_verify.py}, classifying the six linear hyperplane orbits of $M_2|_{\ker \ell}$ over $\mathbb{Q}$ and $\F_2$ shows that four orbits satisfy the Lemma~E.13 quadratic Nullstellensatz rank criterion while two orbits (\texttt{Orbit~1}: $a_{22}=0$ and \texttt{Orbit~3a}: $a_{11}+b_{22}=0$) fail Lemma~E.13 yet still retain $6$-multiplication hardness. Extending topological elimination to close $\Cinf(M_2) = 7$ is a natural next step.
+  \item \textbf{Matrix multiplication $\Cinf(M_2) = 7$:} Spiizer~\cite{Spiizer2026} (Theorem~1.6, Corollary~E.17) established $6 \le \Cinf(M_2) \le 7$. In \path{verify/unbounded_fanin_verify.py}, classifying the six linear hyperplane orbits of $M_2|_{\ker \ell}$ over $\mathbb{Q}$ and $\F_2$ shows that four orbits satisfy the Lemma~E.13 quadratic Nullstellensatz rank criterion while two orbits (\code{Orbit~1}: $a_{22}=0$ and \code{Orbit~3a}: $a_{11}+b_{22}=0$) fail Lemma~E.13 yet still retain $6$-multiplication hardness. Extending topological elimination to close $\Cinf(M_2) = 7$ is a natural next step.
   \item \textbf{Division gates (Lemma~B.3):} Can topological elimination over the function field $F(X_2)$ yield a direct-sum bound $(d+1) + C_\infty^{\mathrm{div}}(\psi)$ when division gates are permitted?
   \item \textbf{Structural rigidity of $3c$-gate circuits:} Must every exact $3c$-product unbounded fan-in circuit computing $\C^c$ ($c \ge 2$) decouple, up to basis change and gauge equivalence, into $c$ independent $3$-product Karatsuba blocks?
 \end{enumerate}
