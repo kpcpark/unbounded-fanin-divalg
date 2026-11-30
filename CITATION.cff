@@ -8,10 +8,15 @@ authors:
     affiliation: "Independent Researcher"
     email: "kpclee22@gmail.com"
     # orcid: "https://orcid.org/[ORCID]"
+version: "1.1.0"
 license: MIT
 repository-code: "https://github.com/kpcpark/unbounded-fanin-divalg"
 url: "https://github.com/kpcpark/unbounded-fanin-divalg"
-doi: "10.5281/zenodo.24604176"
+doi: "10.5281/zenodo.24657386"
+identifiers:
+  - type: doi
+    value: "10.5281/zenodo.24604175"
+    description: "Zenodo Concept DOI (all versions)"
 keywords:
   - algebraic complexity
   - unbounded fan-in arithmetic circuits

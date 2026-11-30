@@ -88,6 +88,6 @@ In the interest of complete scholarly transparency regarding attribution: the de
 
 ## 5. Citation
 
-- **Paper / Archive DOI:** `https://doi.org/10.5281/zenodo.24604176`
+- **Paper / Archive DOI (v1.1.0):** `https://doi.org/10.5281/zenodo.24657386` (Concept DOI, all versions: `https://doi.org/10.5281/zenodo.24604175`)
 - **Repository:** `https://github.com/kpcpark/unbounded-fanin-divalg`
 - **Primary Open-Problem Source:** Yuval Spiizer, *Partial Homogenization and the Structure of Optimal Algebraic Algorithms*, `arXiv:2611.23622v1` (2026).
