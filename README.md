@@ -13,7 +13,7 @@ Let $C_\infty(\phi)$ denote the minimum number of product gates (of arbitrary un
 
 | Theorem (`paper/main.tex`) | Mathematical Statement | Lean 4 Identifier (`UnboundedFanIn`) |
 | :--- | :--- | :--- |
-| **Theorem 1.1** ($d \ge 2$) | Over any field $F$ (including $\mathbb{F}_2$), any $d$-dimensional division algebra $D$ ($d \ge 2$, unit/associativity not required), and any tuple $\psi \in (F[X_2])^k$, $C_\infty(D \oplus \psi) \ge (d + 1) + C_\infty(\psi)$. | `divAlg_direct_sum_unbounded_fanin_lb` |
+| **Theorem 1.1** ($d \ge 2$) | Over any field $F$ (including $`\mathbb{F}_2`$), any $d$-dimensional division algebra $D$ ($d \ge 2$, unit/associativity not required), and any tuple $`\psi \in (F[X_2])^k`$, $`C_\infty(D \oplus \psi) \ge (d + 1) + C_\infty(\psi)`$. | `divAlg_direct_sum_unbounded_fanin_lb` |
 | **Theorem 1.1** ($d = 1$) | For $d = 1$, $C_\infty(F \oplus \psi) \ge 1 + C_\infty(\psi)$ over every field $F$. | `field_direct_sum_unbounded_fanin_lb` |
 | **Theorem 1.2** | Over every field $F$ and all $r, c \in \mathbb{N}$, if $a^2 - p_\kappa ab + q_\kappa b^2 \neq 0$ on $(a,b) \neq (0,0)$, then $C_\infty\!\left(F^r \times \prod_{\kappa=1}^c F[\tau]/(\tau^2 - p_\kappa\tau + q_\kappa)\right) = r + 3c$. | `quad_ext_tubal_ring_exact` |
 | **Corollary 1.3** | For $p_\kappa^2 < 4q_\kappa$ over $\mathbb{R}$, $C_\infty(\mathbb{R}^r \times \prod_\kappa \mathbb{R}[\tau]/(\tau^2 - p_\kappa\tau + q_\kappa)) = r + 3c$. In particular, **$C_\infty(\mathbb{C}^c) = 3c$ for all $c \in \mathbb{N}$** and **$C_\infty(\mathbb{C}^3) = 9$**. | `real_tubal_ring_exact`, `complex_powers_exact`, `complex_cube_exact` |
@@ -74,9 +74,9 @@ pytest verify/test_unbounded_fanin_verify.py -v
 
 What `verify/` checks with exact rational (`Fraction`) and finite-field (`GF(2)`, `GF(3)`) arithmetic:
 - Exact $0$-error `Def A.1` DAG evaluation and `product_count = r + 3c` witnesses over $\mathbb{R}$, $\mathbb{C}$, $\mathbb{F}_4/\mathbb{F}_2$ (exhaustive 16-point check on $\mathbb{F}_4$), and $\mathbb{F}_9/\mathbb{F}_3$.
-- Separation between exact complexity and border/approximate complexity: $M_2|_{a_{22}=0}$ exact $6$-product vs. Bini $5$-product ($\delta^{-1}$ blowup), and $\mathbb{C}^3$ exact $9$-product vs. Spiizer `Example E.24` $7$-product approximate circuit (fan-ins `[24, 20, 20, 20, 20, 20, 20]`, $\frac{1}{2}\delta^{-2}$ output scaling, $O(\delta^2)$ error).
-- Adversarial deeply nested high-fan-in obfuscated circuits on $\mathbb{C}$, $\mathbb{H}$, $\mathbb{O}$, and $M_2|_{a_{22}=0}$, plus Branch 2 constant-shift $\alpha$ contradiction examples.
-- 6-orbit classification of $2 \times 2$ matrix multiplication hyperplane restrictions $M_2|_{\ker \ell}$ over $\mathbb{Q}$ and $\mathbb{F}_2$ for follow-up work on $C_\infty(M_2)$.
+- Separation between exact complexity and border/approximate complexity: $`M_2|_{a_{22}=0}`$ exact $6$-product vs. Bini $5$-product ($\delta^{-1}$ blowup), and $\mathbb{C}^3$ exact $9$-product vs. Spiizer `Example E.24` $7$-product approximate circuit (fan-ins `[24, 20, 20, 20, 20, 20, 20]`, $\frac{1}{2}\delta^{-2}$ output scaling, $O(\delta^2)$ error).
+- Adversarial deeply nested high-fan-in obfuscated circuits on $\mathbb{C}$, $\mathbb{H}$, $\mathbb{O}$, and $`M_2|_{a_{22}=0}`$, plus Branch 2 constant-shift $\alpha$ contradiction examples.
+- 6-orbit classification of $2 \times 2$ matrix multiplication hyperplane restrictions $`M_2|_{\ker \ell}`$ over $\mathbb{Q}$ and $`\mathbb{F}_2`$ for follow-up work on $`C_\infty(M_2)`$.
 
 ---
 
